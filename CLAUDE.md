@@ -35,10 +35,8 @@ otherwise.
   team messages, open checks.
 - `pdf.md`: PDF reading and generation, and the datasheet fallback.
   `notebooklm.md`: NotebookLM procedure (path-scoped).
-- `git-workflow.md`: hardware Git notes on top of the global
-  `~/.claude/rules/git-workflow.md`, which holds the approval tiers. Every
-  Git mutation needs explicit, action-specific approval in chat, even where
-  `settings.json` lets the command run without a prompt.
+- `git-workflow.md`: hardware Git notes; the approval tiers are in the
+  global `~/.claude/rules/git-workflow.md`.
 
 This file adds:
 

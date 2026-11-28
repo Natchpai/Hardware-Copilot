@@ -4,7 +4,27 @@ Claude Code skills for hardware engineering with **KiCad 10**. They help with re
 
 **Hardware-Copilot helps you make engineering decisions. It does not approve designs, and it does not replace you, KiCad ERC/DRC, datasheets, simulation, or testing on real hardware.**
 
-## What's new in v4.2.0
+## What's new in v4.3.0
+
+Size the work by the change. A wire move no longer costs as much as a new IC (#51, #52).
+
+- **sch-inspect 1.5.0: `diff`.**
+  - Compares the netlist of the saved files with a git ref (default `HEAD`) and gives a tier: 0 nothing in the netlist, 1 fields or net names, 2 parts or pin groups. `tier3_hints` point at a new IC, power net or sheet; a design decision (tier 3) is never detected.
+  - Compares value, footprint, `lib_id`, DNP, BOM and board flags, pin types and every user field (`Rate`, MFR, LCSC, ...); `Sim.*` is skipped. Duplicate and unannotated refs are counted.
+  - `--erc` runs ERC on a temp copy with the project library tables. Violations you excluded in KiCad are not counted.
+  - Non-ASCII folder names work. A sheet outside the project folder is an error, not a silent omission.
+- **progress-update.**
+  - Preflight reports the `tier` against `--since` and runs ERC when the tier asks. `--tier-only` prints just the tier; `--no-tier` skips the export; `--verbose` lists names in INFO rows.
+  - Parts whose schematic `STATUS` is `CHECKED` skip the library checks (`human_checked`). The check is keyed by library nickname and lapses when the library file is saved after the sheet (`human_check_older_than_file`).
+  - Less noise: single-use labels are one count line; part names such as "H743" in `STM32H743VIT6` are no longer a missing reference.
+  - **New:** `sch_state.py` writes `schematic-state.md`, one table per sheet with the nets that leave it. The spec links to it instead of copying part lists.
+  - `SKILL.md`: a tier table in step 0; step 3 traces only what the tier lists.
+- **Rules.** `workflow.md` adds "Change size" (get the tier first, do only its work) and records a stated decision at once; records cite nets and pins. `engineering.md` reads `STATUS` = `CHECKED` as human evidence. The `CLAUDE.md` template points to `git-workflow.md` for Git.
+- **CI** also runs `test_fixes.py` and `test_sch_state.py`.
+
+To upgrade a project: `python tools/sync_project.py <project root> --ref v4.3.0`, check the plan, then add `--apply`. No `settings.json` change. The tier needs `kicad-cli`; without it the tier is `NOT_VERIFIED` and the skills work as before.
+
+## Changes in v4.2.0
 
 Bug fixes found in a review of the skills against a real 13-sheet KiCad 10 project, each with a regression test (#45 to #48), and four new inspect options.
 
