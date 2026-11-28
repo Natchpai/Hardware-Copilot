@@ -161,13 +161,28 @@ class Ctx:
         self.refs: set = set()       # every placed reference (no "#" power symbols)
         self.fields: dict = {}       # BOM ref -> filled fields among FIELD_NAMES
         self.part_text: set = set()  # Value and MPN strings of placed parts
-        self.status: dict = defaultdict(set)  # "sym:<name>" / "fp:<nick:name>" -> STATUS values
+        self.status: dict = defaultdict(set)  # "sym:<nick:name>", "symname:<name>", "fp:<nick:name>" -> STATUS
+        self.status_mtime: dict = {}  # same keys -> oldest save time of a sheet that holds them
         self.verbose = False
 
-    def human_checked(self, key: str) -> bool:
-        """Every placed part that uses this library item has STATUS CHECKED."""
+    def nickname(self, path: Path, libs: dict) -> str | None:
+        """Library table nickname whose URI is this file or a folder that holds it."""
+        path = path.resolve()
+        for nick, uri in libs.items():
+            lib = expand(uri, self.proj, self.major)
+            if lib is not None and (lib.resolve() == path or lib.resolve() in path.parents):
+                return nick
+        return None
+
+    def human_checked(self, key: str, lib_file: Path | None = None) -> bool:
+        """Every placed part that uses this library item has STATUS CHECKED, and the
+        library file was not saved after the sheet that holds the check."""
         vals = self.status.get(key)
-        return bool(vals) and all(v.upper() == "CHECKED" for v in vals)
+        if not (vals and all(v.upper() == "CHECKED" for v in vals)):
+            return False
+        if lib_file is not None and lib_file.exists() and key in self.status_mtime:
+            return lib_file.stat().st_mtime <= self.status_mtime[key]
+        return True
 
     def footprint_file(self, fp: str) -> tuple[str, Path | None]:
         """("ok"|"no_nickname"|"unknown"|"unresolved"|"missing", path)."""
@@ -221,9 +236,13 @@ def check_sheets(files: list[Path], changed: set, ctx: Ctx) -> list[dict]:
             ctx.refs.add(ref)
             ctx.part_text |= {v for v in (p.get("Value", ""), pick(p, MPN_KEYS)) if v}
             status = p.get("STATUS", "").strip()
-            ctx.status[f"sym:{lib_id.split(':', 1)[-1]}"].add(status)
+            keys = [f"sym:{lib_id}", f"symname:{lib_id.split(':', 1)[-1]}"]
             if p.get("Footprint"):
-                ctx.status[f"fp:{p['Footprint']}"].add(status)
+                keys.append(f"fp:{p['Footprint']}")
+            saved = path.stat().st_mtime
+            for k in keys:
+                ctx.status[k].add(status)
+                ctx.status_mtime[k] = min(saved, ctx.status_mtime.get(k, saved))
             in_bom = first(sym, "in_bom")
             bare_pad = "TestPoint" in lib_id or lib_id.endswith(":SolderPad")
             if not (in_bom and in_bom[1] == "no") and not bare_pad:
@@ -307,9 +326,14 @@ def check_library(sym_files: list[Path], mod_files: list[Path], pin_text: dict, 
         for name, pins, fp, derived in lib_symbols(f):
             entry = {"symbol": name, "file": f.relative_to(ctx.repo).as_posix(), "pins": len(pins), "footprint": fp}
             nums = {p["number"] for p in pins}
-            checked = ctx.human_checked(f"sym:{name}")
+            nick = ctx.nickname(f, ctx.sym_libs)
+            # By nickname when the table names the file; else every placed part with this symbol name.
+            key = f"sym:{nick}:{name}" if nick else f"symname:{name}"
+            checked = ctx.human_checked(key, f)
             if checked:
                 entry["human_checked"] = True
+            elif ctx.human_checked(key):
+                entry["human_check_older_than_file"] = True  # edited after the check: check again
             if derived:
                 entry["derived"] = True
             elif fp and ":" in fp:
@@ -334,11 +358,14 @@ def check_library(sym_files: list[Path], mod_files: list[Path], pin_text: dict, 
                     ctx.finds.append(["MINOR", "pin_text_mismatch", name, f"pin rows not found in datasheet text (heuristic): {miss}"])
             out.append(entry)
     for mod in mod_files:
-        checked = ctx.human_checked(f"fp:{mod.parent.name.removesuffix('.pretty')}:{mod.stem}")
+        nick = ctx.nickname(mod, ctx.fp_libs) or mod.parent.name.removesuffix(".pretty")
+        checked = ctx.human_checked(f"fp:{nick}:{mod.stem}", mod)
         _, missing = ctx.models(mod, mod.stem, quiet=checked)
         entry = {"footprint_file": mod.relative_to(ctx.repo).as_posix(), "models_missing": missing}
         if checked:
             entry["human_checked"] = True
+        elif ctx.human_checked(f"fp:{nick}:{mod.stem}"):
+            entry["human_check_older_than_file"] = True
         out.append(entry)
     if no_fp:
         ctx.finds.append(["INFO", "no_footprint", f"{len(no_fp)} symbols", f"Footprint property empty (generic parts?): {no_fp}"])
@@ -611,11 +638,12 @@ def review_items(spec_text: str, checklist_text: str, readme_text: str | None,
 
     # --- ref_missing: still-open text names a reference that is not drawn
     if refs:
-        prefixes = defaultdict(list)
+        prefixes, blocks = defaultdict(list), defaultdict(set)
         for r in refs:
             m = re.fullmatch(r"([A-Z]{1,3})(\d+)", r)
             if m:
                 prefixes[m.group(1)].append(len(m.group(2)))
+                blocks[m.group(1)].add(int(m.group(2)) // 100)
         for oid in open_ids:
             text = ANY_ID_RE.sub("", still_open(opens[oid][0]))
             text = re.sub(r"`[^`]*`", "", text)
@@ -623,10 +651,12 @@ def review_items(spec_text: str, checklist_text: str, readme_text: str | None,
             for pre, num in REF_RE.findall(text):
                 # same digit count as drawn refs of that prefix: "Q10" (a question) and
                 # "C7519" (an LCSC code) are not references when every Q or C ref has 3 digits
-                # "H743" inside the value "STM32H743VIT6" is a part name, not a reference
+                # "H743" in the value "STM32H743VIT6" is a part name when no H ref is in the
+                # 700s; "C104" in "GRM155R71C104KA88D" stays a ref when C101 is drawn
+                part_name = (int(num) // 100 not in blocks[pre]
+                             and any(f"{pre}{num}" in v for v in (part_text or ())))
                 if (pre in prefixes and min(prefixes[pre]) <= len(num) <= max(prefixes[pre])
-                        and f"{pre}{num}" not in refs
-                        and not any(f"{pre}{num}" in v for v in (part_text or ()))):
+                        and f"{pre}{num}" not in refs and not part_name):
                     bad.add(f"{pre}{num}")
             bad |= {f"{pre}?" for pre in UNANNOTATED_RE.findall(text) if pre in prefixes}
             if bad:
@@ -741,6 +771,9 @@ def change_tier(root_sch: Path, base: str, sheets: list[Path]) -> dict:
         spec = importlib.util.spec_from_file_location("_sch_inspect_query", script)
         q = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(q)
+        outside = q.outside_sheets(root_sch, sheets)
+        if outside:
+            return {"tier": "NOT_VERIFIED", "reason": f"sheets outside the project folder: {outside[:5]}"}
         cli = q.find_kicad_cli()
         work = q.export_netlist(root_sch, cli, sheets)
         old = q.export_netlist_at(root_sch, base, cli)

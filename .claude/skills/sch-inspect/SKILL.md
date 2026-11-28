@@ -91,7 +91,8 @@ Resolve the script and project paths first; do not assume the working directory.
   exports the saved files and the same files at `--base` (default `HEAD`,
   read with `git show`) and compares them. `--erc` also runs `kicad-cli sch
   erc` on a temp copy that uses the project library tables.
-  `--base-netlist <file.xml>` reads the base export from a file.
+  `--base-netlist <file.xml>` reads the base export from a file. A sheet
+  outside the project folder makes `diff` an error, since a copy would miss it.
 
 | Command | Purpose |
 |---|---|
@@ -217,7 +218,8 @@ Report the scope actually reached, not the one requested, if expansion failed.
 - `diff` returns one `NETLIST_DIFF`: `tier` (0, 1 or 2), `erc_recommended`
   (tier 2, or a changed `lib_id`), `parts_added`, `parts_removed`,
   `nets_changed`, `nets_renamed`, `fields_changed` (value, footprint,
-  `lib_id`, MFR, MFR.P/N, LCSC, DNP), `status_changed` (the `STATUS` field;
+  `lib_id`, DNP, BOM and board flags, pin types, and every user field such
+  as MFR, LCSC or `Rate`; `Sim.*` skipped), `status_changed` (the `STATUS` field;
   it does not raise the tier), `tier3_hints` (new IC, power net or sheet),
   `counts`, `lists_truncated`, `base`, and `erc` with `--erc`. Do the work
   of the tier only. A design decision (tier 3) is never detected.

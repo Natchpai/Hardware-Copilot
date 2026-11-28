@@ -153,7 +153,8 @@ library files.
 - **PCB:** if `.kicad_pcb` changed, run `pcb-inspect` `summary`.
 - **Library:** list new symbol, footprint and 3D model names (preflight
   `library`). Items marked `human_checked` (schematic `STATUS` `CHECKED`) are
-  not checked again. For the rest, suggest `/kicad-link-audit`.
+  not checked again; `human_check_older_than_file` means the file changed
+  after the check. For the rest, suggest `/kicad-link-audit`.
 - **Session:** list each design decision the human stated, with a quote.
 
 Done when the state record is current and every changed part is tagged
@@ -278,7 +279,7 @@ pointer line, the README summary names the top open items, and every design
 record that owns an affected value is updated.
 
 ### 7. Check
-Run preflight again with `--findings-only` and the same `--since`. It reads
+Run preflight again with `--findings-only --no-tier` and the same `--since`. It reads
 the working tree, so it sees your edits. No `em_dash`, `undefined_id`,
 `no_tracker_row`, `open_without_task`, `broken_link`, `bad_status`,
 `rev_order` or `duplicate_id` row may be new, and
