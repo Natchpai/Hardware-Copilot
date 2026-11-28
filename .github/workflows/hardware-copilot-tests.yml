@@ -88,6 +88,10 @@ jobs:
         run: python .claude/skills/progress-update/tests/test_review_items.py
       - name: Run progress-update register tests
         run: python .claude/skills/progress-update/tests/test_register.py
+      - name: Run progress-update preflight fix tests
+        run: python .claude/skills/progress-update/tests/test_fixes.py
+      - name: Run progress-update schematic state tests
+        run: python .claude/skills/progress-update/tests/test_sch_state.py
 
   repo-checks:
     name: skill and permission checks (${{ matrix.os }})
