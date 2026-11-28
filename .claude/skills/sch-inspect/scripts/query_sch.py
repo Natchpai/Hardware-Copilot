@@ -1838,19 +1838,27 @@ def _git(args, cwd):
     return proc.stdout
 
 
+def outside_sheets(root, sheets):
+    """Sheets outside the root sheet's folder; a temp copy would leave them out."""
+    base = Path(root).resolve().parent
+    return [str(s) for s in sheets if base not in Path(s).resolve().parents]
+
+
 def export_netlist_at(root, ref, cli):
     """KiCad XML netlist of the project as committed at git `ref` (sheets and .kicad_pro from git show)."""
     root = Path(root).resolve()
-    top = Path(_git(['rev-parse', '--show-toplevel'], root.parent).decode().strip()).resolve()
-    folder = root.parent.relative_to(top).as_posix()
-    names = _git(['ls-tree', '-r', '--name-only', ref, '--', folder if folder != '.' else '.'], top).decode().split('\n')
+    # --show-prefix gives the folder as git stores it, so a wrong-case path on macOS still works
+    folder = _git(['rev-parse', '--show-prefix'], root.parent).decode('utf-8').strip().rstrip('/') or '.'
+    top = Path(_git(['rev-parse', '--show-toplevel'], root.parent).decode('utf-8').strip())
+    # -z: no quoting, so non-ASCII folder names (for example Thai) survive
+    names = _git(['ls-tree', '-r', '-z', '--name-only', ref, '--', folder], top).decode('utf-8').split('\0')
     names = [n for n in names if n.endswith(('.kicad_sch', '.kicad_pro'))]
     with tempfile.TemporaryDirectory(prefix='sch-inspect-base-') as tmp:
         for n in names:
             dest = Path(tmp) / n
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(_git(['show', f'{ref}:{n}'], top))
-        base_root = Path(tmp) / root.relative_to(top)
+        base_root = Path(tmp) / (folder if folder != '.' else '') / root.name
         if not base_root.is_file():
             raise QueryError(f'{root.name} is not in git ref {ref}')
         return export_netlist(base_root, cli, [Path(tmp) / n for n in names if n.endswith('.kicad_sch')])
@@ -1869,7 +1877,9 @@ def run_erc(root, cli, sheets=()):
                 (target.parent / table).write_text(text.replace('${KIPRJMOD}', real.as_posix()), encoding='utf-8')
         out = Path(tmp) / 'erc.rpt'
         try:
-            proc = subprocess.run([cli, 'sch', 'erc', '--severity-all', '-o', str(out), str(target)],
+            # errors and warnings only: violations the human excluded in KiCad stay out of the count
+            proc = subprocess.run([cli, 'sch', 'erc', '--severity-error', '--severity-warning', '-o', str(out),
+                                   str(target)],
                                   capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
             raise QueryError('kicad-cli ERC timed out after 180 s')
@@ -1881,7 +1891,10 @@ def run_erc(root, cli, sheets=()):
         return {'messages': int(m.group(1)), 'errors': int(m.group(2)), 'warnings': int(m.group(3))}
 
 
-DIFF_FIELDS = ('value', 'footprint', 'lib_id', 'MFR', 'MFR.P/N', 'LCSC', 'dnp')
+DIFF_FIELDS = ('value', 'footprint', 'lib_id', 'dnp', 'exclude_from_bom', 'exclude_from_board')
+# plus every user field (MFR, LCSC, Rate, ...) and each pin's electrical type
+POWER_NET_RE = re.compile(r'^[+-]|^(?:GND|AGND|DGND|PGND|VCC|VDD|VSS|VBAT|VBUS|VIN|VSYS)', re.I)
+FIELD_SKIP = ('Footprint', 'STATUS')  # Footprint is `footprint`; STATUS is reported on its own
 
 
 def parse_netlist_parts(text):
@@ -1895,6 +1908,10 @@ def parse_netlist_parts(text):
         ref = c.get('ref') or ''
         if not ref or ref.startswith('#'):
             continue
+        if ref in parts:  # duplicate or unannotated (R?): count them, keep the first
+            parts[ref]['count'] += 1
+            continue
+        props = {p.get('name') for p in c.findall('property')}
         fields = {f.get('name'): (f.text or '').strip() for f in c.iter('field')}
         lib = c.find('libsource')
         sp = c.find('sheetpath')
@@ -1903,8 +1920,11 @@ def parse_netlist_parts(text):
                       'lib_id': f"{lib.get('lib')}:{lib.get('part')}" if lib is not None else '',
                       'MFR': fields.get('MFR', ''), 'MFR.P/N': fields.get('MFR.P/N', ''),
                       'LCSC': fields.get('LCSC', ''),
-                      'dnp': any(p.get('name') == 'dnp' for p in c.findall('property')),
+                      'dnp': 'dnp' in props, 'exclude_from_bom': 'exclude_from_bom' in props,
+                      'exclude_from_board': 'exclude_from_board' in props, 'count': 1,
                       'STATUS': fields.get('STATUS', ''),
+                      'fields': {k: v for k, v in fields.items()
+                                 if k and k not in FIELD_SKIP and not k.startswith('Sim.')},  # simulator setup
                       'sheet': sp.get('names') if sp is not None else ''}
     return parts
 
@@ -1932,11 +1952,23 @@ def diff_netlists(base_nets, base_parts, work_nets, work_parts, limit=sys.maxsiz
     fields, status = [], []
     for ref in sorted(set(base_parts) & set(work_parts)):
         b, w = base_parts[ref], work_parts[ref]
+        if b.get('count', 1) != w.get('count', 1):  # one more or one less R? on the sheet
+            (added if w.get('count', 1) > b.get('count', 1) else removed).append(f"{ref} (x{w.get('count', 1)})")
         for f in DIFF_FIELDS:
             if b[f] != w[f]:
                 fields.append({'reference': ref, 'field': f, 'base': b[f], 'work': w[f]})
+        bf, wf = b.get('fields', {}), w.get('fields', {})
+        for f in sorted(set(bf) | set(wf)):
+            if bf.get(f, '') != wf.get(f, ''):
+                fields.append({'reference': ref, 'field': f, 'base': bf.get(f, ''), 'work': wf.get(f, '')})
         if b['STATUS'] != w['STATUS']:
             status.append({'reference': ref, 'base': b['STATUS'], 'work': w['STATUS']})
+    def pin_types(nets):
+        return {(x['reference'], str(x['pin_number'])): x.get('pin_type', '') for n in nets for x in n['nodes']}
+    bt, wt = pin_types(base_nets), pin_types(work_nets)
+    for key in sorted(set(bt) & set(wt)):
+        if bt[key] != wt[key]:  # a symbol update changed what ERC sees
+            fields.append({'reference': key[0], 'field': f'pin {key[1]} type', 'base': bt[key], 'work': wt[key]})
     bg, wg = _pin_groups(base_nets), _pin_groups(work_nets)
     changed = sorted({wg[g] for g in set(wg) - set(bg)} | {bg[g] for g in set(bg) - set(wg)})
     renamed = sorted((bg[g], wg[g]) for g in set(bg) & set(wg) if bg[g] != wg[g])
@@ -1944,12 +1976,13 @@ def diff_netlists(base_nets, base_parts, work_nets, work_parts, limit=sys.maxsiz
     base_names = {n['net_name'] for n in base_nets}
     hints = [f'new IC {r}' for r in added if re.match(r'U\d', r)]
     hints += [f'new power net {n}' for n in sorted({n['net_name'] for n in work_nets} - base_names)
-              if n.rsplit('/', 1)[-1].startswith('+')]
+              if POWER_NET_RE.match(n.rsplit('/', 1)[-1])]
     hints += [f'new sheet {s}' for s in sorted({p['sheet'] for p in work_parts.values()}
                                                - {p['sheet'] for p in base_parts.values()})]
     cut = lambda xs: xs[:limit]
     return {'status': 'NETLIST_DIFF', 'tier': tier,
-            'erc_recommended': tier >= 2 or any(f['field'] == 'lib_id' for f in fields),
+            'erc_recommended': tier >= 2 or any(f['field'] == 'lib_id' or f['field'].endswith(' type')
+                                                for f in fields),
             'parts_added': cut(added), 'parts_removed': cut(removed),
             'nets_changed': cut(changed), 'nets_renamed': [list(x) for x in cut(renamed)],
             'fields_changed': cut(fields), 'status_changed': cut(status), 'tier3_hints': cut(hints),
@@ -2026,6 +2059,8 @@ def main(argv=None):
         if args.mode == 'diff':
             cli = None if (args.netlist and args.base_netlist and not args.erc) else find_kicad_cli(args.kicad_cli)
             sheets = [d['file'] for d in data]
+            if outside and not args.netlist:
+                raise QueryError(f'sheets outside the project folder would be left out of the diff: {outside[:5]}')
             work_text = (Path(args.netlist).read_text(encoding='utf-8') if args.netlist
                          else export_netlist(root, cli, sheets))
             base_text = (Path(args.base_netlist).read_text(encoding='utf-8') if args.base_netlist

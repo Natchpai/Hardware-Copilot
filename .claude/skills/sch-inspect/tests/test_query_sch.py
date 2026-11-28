@@ -1346,6 +1346,61 @@ class NetlistDiff(unittest.TestCase):
         r = self.diff(gone)
         self.assertEqual((r['tier'], r['parts_removed']), (2, ['R4']))
 
+    def test_custom_field_change_is_tier1(self):
+        # A user field such as Rate (voltage rating) must not read as a cosmetic edit.
+        work = self.text.replace('<field name="Description"/>', '<field name="Rate">25V</field>', 1)
+        self.text = self.text.replace('<field name="Description"/>', '<field name="Rate">16V</field>', 1)
+        r = self.diff(work)  # diff() uses self.text as the base
+        self.assertEqual(r['tier'], 1)
+        self.assertIn({'reference': 'R1', 'field': 'Rate', 'base': '16V', 'work': '25V'}, r['fields_changed'])
+
+    def test_base_export_keeps_non_ascii_paths(self):
+        spec = importlib.util.spec_from_file_location('_query_sch_git', SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            proj = repo / '\u0e0a\u0e35\u0e17'  # a Thai folder name
+            proj.mkdir()
+            for name in ('netlist_small.kicad_sch', 'child.kicad_sch', 'netlist_small.kicad_pro'):
+                (proj / name).write_bytes((FIXTURE / name).read_bytes())
+            git = ['git', '-c', 'user.email=t@t', '-c', 'user.name=t']
+            subprocess.run(['git', 'init', '-q'], cwd=repo, check=True)
+            subprocess.run(['git', 'add', '-A'], cwd=repo, check=True)
+            subprocess.run([*git, 'commit', '-qm', 't'], cwd=repo, check=True)
+            seen = {}
+
+            def fake_export(root, cli, sheets=()):
+                seen['root'], seen['sheets'] = Path(root), sorted(Path(s).name for s in sheets)
+                return 'xml'
+            with mock.patch.object(mod, 'export_netlist', side_effect=fake_export):
+                self.assertEqual(mod.export_netlist_at(proj / 'netlist_small.kicad_sch', 'HEAD', 'kicad-cli'), 'xml')
+        self.assertEqual(seen['sheets'], ['child.kicad_sch', 'netlist_small.kicad_sch'])
+        self.assertEqual(seen['root'].parent.name, '\u0e0a\u0e35\u0e17')
+
+    def test_bom_board_flags_and_pin_type_are_tier1(self):
+        flag = self.text.replace('<property name="Sheetname" value="netlist_small"/>',
+                                 '<property name="exclude_from_bom"/><property name="Sheetname" value="netlist_small"/>', 1)
+        r = self.diff(flag)
+        self.assertEqual(r['tier'], 1)
+        self.assertEqual(r['fields_changed'][0]['field'], 'exclude_from_bom')
+        typed = self.text.replace('<node ref="R1" pin="1" pinfunction="~_1" pintype="passive"/>',
+                                  '<node ref="R1" pin="1" pinfunction="~_1" pintype="input"/>', 1)
+        r = self.diff(typed)
+        self.assertEqual((r['tier'], r['erc_recommended']), (1, True))
+        self.assertEqual(r['fields_changed'][0]['field'], 'pin 1 type')
+
+    def test_duplicate_reference_counts(self):
+        start = self.text.index('<comp ref="R4">')
+        block = self.text[start:self.text.index('</comp>', start) + len('</comp>')]
+        r = self.diff(self.text.replace(block, block + block, 1))  # a second R4
+        self.assertEqual(r['tier'], 2)
+        self.assertEqual(r['parts_added'], ['R4 (x2)'])
+
+    def test_power_net_hint_names(self):
+        work = self.text.replace('name="COM"', 'name="VBAT"', 1)
+        self.assertIn('new power net VBAT', self.diff(work)['tier3_hints'])
+
     def test_status_change_does_not_raise_tier(self):
         work = self.text.replace('<field name="Description"/>', '<field name="STATUS">CHECKED</field>', 1)
         r = self.diff(work)
@@ -1374,7 +1429,7 @@ class NetlistDiff(unittest.TestCase):
         def fake_run(cmd, **kw):
             target = Path(cmd[-1])
             seen['tables'] = sorted(p.name for p in target.parent.iterdir() if p.name.endswith('lib-table'))
-            seen['target'] = target
+            seen['target'], seen['cmd'] = target, cmd
             Path(cmd[cmd.index('-o') + 1]).write_text(' ** ERC messages: 3  Errors 1  Warnings 2\n', encoding='utf-8')
             return subprocess.CompletedProcess(cmd, 0, '', '')
         with tempfile.TemporaryDirectory() as tmp:
@@ -1386,6 +1441,9 @@ class NetlistDiff(unittest.TestCase):
             with mock.patch.object(mod.subprocess, 'run', side_effect=fake_run):
                 r = mod.run_erc(proj / 'netlist_small.kicad_sch', 'kicad-cli', [proj / 'child.kicad_sch'])
             self.assertEqual(r, {'messages': 3, 'errors': 1, 'warnings': 2})
+            self.assertNotIn('--severity-all', seen['cmd'])  # exclusions stay out of the count
+            self.assertEqual(mod.outside_sheets(proj / 'netlist_small.kicad_sch', [Path(tmp) / 'x.kicad_sch']),
+                             [str(Path(tmp) / 'x.kicad_sch')])
             self.assertEqual(seen['tables'], ['sym-lib-table'])
             self.assertNotEqual(seen['target'].parent, proj)
             self.assertEqual(sorted(p.name for p in proj.iterdir()),

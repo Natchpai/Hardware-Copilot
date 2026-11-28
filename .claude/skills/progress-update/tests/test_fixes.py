@@ -239,9 +239,10 @@ class CostCuts(unittest.TestCase):
     def test_status_checked_collected_per_library_item(self):
         ctx = make_ctx(self.root, [])
         pp.check_sheets([self.sch], set(), ctx)
-        self.assertTrue(ctx.human_checked("sym:R"))    # both R parts CHECKED, case ignored
-        self.assertFalse(ctx.human_checked("sym:C"))   # C1 has no STATUS
-        self.assertFalse(ctx.human_checked("sym:X"))   # not placed
+        self.assertTrue(ctx.human_checked("sym:Device:R"))    # both R parts CHECKED, case ignored
+        self.assertTrue(ctx.human_checked("symname:R"))
+        self.assertFalse(ctx.human_checked("sym:Device:C"))   # C1 has no STATUS
+        self.assertFalse(ctx.human_checked("sym:Other:R"))    # same name, other library: not placed
         self.assertIn("STM32H743VIT6", ctx.part_text)
 
     def test_checked_symbol_skips_library_checks(self):
@@ -252,10 +253,47 @@ class CostCuts(unittest.TestCase):
         out = pp.check_library([sym], [], {"IC1": "9 OTHER pin\n"}, ctx)
         self.assertTrue([f for f in finds if f[1] == "pin_text_mismatch"])
         finds.clear()
-        ctx.status["sym:IC1"].add("CHECKED")
+        ctx.status["symname:IC1"].add("CHECKED")  # no library table: matched by name
         out = pp.check_library([sym], [], {"IC1": "9 OTHER pin\n"}, ctx)
         self.assertFalse([f for f in finds if f[1] == "pin_text_mismatch"])
         self.assertTrue(out["entries"][0]["human_checked"])
+
+    def test_checked_key_uses_library_nickname(self):
+        lib = self.root / "mylib.kicad_symdir"
+        lib.mkdir()
+        sym = lib / "IC1.kicad_sym"
+        sym.write_text(SYM, encoding="utf-8")
+        finds = []
+        ctx = pp.Ctx(self.root, self.root, "", {}, {"MyLib": "${KIPRJMOD}/mylib.kicad_symdir"}, False, finds)
+        ctx.status["sym:OtherLib:IC1"].add("CHECKED")   # a checked IC1 from another library
+        ctx.status["symname:IC1"].add("CHECKED")
+        out = pp.check_library([sym], [], {"IC1": "9 OTHER pin\n"}, ctx)
+        self.assertNotIn("human_checked", out["entries"][0])
+        self.assertTrue([f for f in finds if f[1] == "pin_text_mismatch"])
+        ctx.status["sym:MyLib:IC1"].add("CHECKED")
+        finds.clear()
+        out = pp.check_library([sym], [], {"IC1": "9 OTHER pin\n"}, ctx)
+        self.assertTrue(out["entries"][0]["human_checked"])
+
+    def test_check_expires_when_library_file_is_newer(self):
+        sym = self.root / "lib.kicad_sym"
+        sym.write_text(SYM, encoding="utf-8")
+        ctx = make_ctx(self.root, [])
+        ctx.status["symname:IC1"].add("CHECKED")
+        ctx.status_mtime["symname:IC1"] = sym.stat().st_mtime - 60   # sheet saved a minute before the edit
+        out = pp.check_library([sym], [], {}, ctx)
+        self.assertNotIn("human_checked", out["entries"][0])
+        self.assertTrue(out["entries"][0]["human_check_older_than_file"])
+        ctx.status_mtime["symname:IC1"] = sym.stat().st_mtime + 60
+        self.assertTrue(pp.check_library([sym], [], {}, ctx)["entries"][0]["human_checked"])
+
+    def test_ref_missing_keeps_refs_near_drawn_ones(self):
+        spec = ("| Document revision    | 0.10 |\n\n" + OPEN_HDR +
+                "| OPEN-001 | Still open: remove C104. | - | H / P1-001 |\n")
+        cl = "**Revision:** 0.1\n\n" + TASK_HDR + "| P1-001 | Task. | - | H | OPEN | - |\n"
+        rows, _ = pp.review_items(spec, cl, None, {"C101", "C102"}, {}, {}.get,
+                                  part_text={"GRM155R71C104KA88D"})
+        self.assertIn("C104", next(r[3] for r in rows if r[1] == "review:ref_missing"))
 
     def test_ref_missing_skips_part_names(self):
         spec = ("| Document revision    | 0.10 |\n\n" + OPEN_HDR +
