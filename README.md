@@ -41,7 +41,7 @@ Skills are split by **task**, not by chip, vendor or circuit type. Claude picks 
 
 Each skill works on its own when copied alone. It carries a short set of base rules (evidence labels, no PDF reading, KiCad files are read-only) and follows `.claude/rules/` when a project has them. If a skill mentions another skill that is not installed, it does that step itself or marks it `NOT_VERIFIED`.
 
-The groups below follow the design stages. They are only for this README; every skill lives in `.claude/skills/<name>/`, except the global library skills in group 5.
+The groups below follow the design stages. They are only for this README; every skill lives in `.claude/skills/<name>/`, except the global library skills in group 4.
 
 Status: **Stable** = fixed scope with regression tests · **Used** = run on a real project, results checked · **Tested** = tried on test cases only · **Untested** = no test record yet.
 
@@ -49,34 +49,24 @@ Status: **Stable** = fixed scope with regression tests · **Used** = run on a re
 
 | Skill | What it does | Status |
 | --- | --- | --- |
-| `hardware-specification` | Collects and writes hardware and PCB requirements from a beginner or engineering template | Used |
-| `hardware-checklist` | Turns requirements into tasks with an owner, a status and the evidence needed | Used |
+| `hw-plan` | `spec`: collects and writes hardware and PCB requirements from a beginner or engineering template. `checklist`: turns requirements into tasks with an owner, a status and the evidence needed, or audits the checklist against the spec | Used |
 
-### 2. Design and parts
+### 2. Design, calculations, parts and debug
 
 | Skill | What it does | Status |
 | --- | --- | --- |
-| `design-assist` | Requirements, circuit architecture, options and trade-offs | Tested |
-| `eng-calc` | Calculations, assumptions, margins and worst-case checks | Tested |
-| `component-select` | Finds and compares parts by how well they fit the circuit; `table` mode builds a spec table, one column per part number | Used |
-| `component-check` | Checks MPN, datasheet, symbol, package, footprint and pin mapping; exact suffix and compliance may stay unverified | Tested |
-| `stock-select` | Checks stock at DigiKey, Mouser, LCSC and the JLCPCB Parts Library; `table` mode builds a price, stock and lead-time table for known part numbers | Used |
+| `hw-assist` | `design`: architecture, options and trade-offs. `calc`: calculations, margins and worst cases. `debug`: possible causes of a fault and the next measurements to take | Tested |
+| `parts` | `select`: finds and compares parts by fit. `check`: MPN, datasheet, symbol, package, footprint and pin mapping. `stock`: DigiKey, Mouser, LCSC and JLCPCB stock and price. `table spec` and `table stock` build comparison tables, one column per part number | Used |
 
-### 3. Schematic
+### 3. Schematic and PCB
 
 | Skill | What it does | Status |
 | --- | --- | --- |
 | `sch-inspect` | Small, read-only queries of saved KiCad schematics | **Stable** |
-| `sch-review` | Schematic risk review based on evidence | Used |
-
-### 4. PCB
-
-| Skill | What it does | Status |
-| --- | --- | --- |
 | `pcb-inspect` | Small, read-only queries of saved KiCad boards | **Stable** |
-| `pcb-review` | PCB layout risk review based on evidence | Used |
+| `hw-review` | `sch` or `pcb`: risk review of a schematic block or board area, based on evidence | Used |
 
-### 5. Libraries
+### 4. Libraries
 
 These are global skills. They run from `~/.claude/skills/` in every project. Their source and install steps are in [kicad-workspace `skills-src/`](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src). This repo keeps no copy, so there is only one place to maintain them.
 
@@ -89,13 +79,7 @@ These are global skills. They run from `~/.claude/skills/` in every project. The
 | `kicad-lib-organize` | Imports, publishes and renames library items to KLC in a local library tree | Used |
 | `kicad-part-start` | Starting symbol, footprint and 3D model for a new MPN in a project library | Used |
 
-### 6. Bring-up and debug
-
-| Skill | What it does | Status |
-| --- | --- | --- |
-| `debug-assist` | Possible causes of a fault and the next measurements to take | Tested |
-
-### 7. Docs and Git
+### 5. Docs and Git
 
 | Skill | What it does | Status |
 | --- | --- | --- |
@@ -141,7 +125,7 @@ Plugin skills have a name prefix, for example `/hardware-copilot:sch-inspect`. A
    | `.claude/hooks/` (both files) and the `hooks` block of `.claude/settings.json` | Guard for KiCad file edits, PDF reads and Git commands |
    | `CLAUDE.md` | Project template: fill in the Project and Layout sections; the rest points to the rules |
    | `global-rules/git-workflow.md` to `~/.claude/rules/git-workflow.md` | Git safety baseline that `.claude/rules/git-workflow.md` builds on. Install once per user, not per project. It sits outside `.claude/rules/` so it does not load twice |
-   | Global `kicad-*` skills from [kicad-workspace `skills-src/`](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src) | Library skills in [group 5](#5-libraries). Install once per user to `~/.claude/skills/` using that folder's README |
+   | Global `kicad-*` skills from [kicad-workspace `skills-src/`](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src) | Library skills in [group 4](#4-libraries). Install once per user to `~/.claude/skills/` using that folder's README |
 
    `tools/sync_project.py` (see [Update a project](#update-a-project)) copies the skills, rules and hooks for you. `CLAUDE.md`, `settings.json` and the global files you still copy by hand.
 
@@ -170,22 +154,22 @@ python tools/sync_project.py <project root> --ref v4.4.0 --apply      # write it
 
 ## Use
 
-Open the KiCad project folder in Claude Code and ask in normal language. Claude picks the skills; you can also call one by name, for example `/sch-inspect`.
+Open the KiCad project folder in Claude Code and ask in normal language. Claude picks the skills; you can also call one by name, for example `/sch-inspect`. Some skills take a mode first: `/parts check U7`, `/parts stock LM1117 qty 10`, `/hw-review pcb`, `/hw-assist calc`.
 
 ### By design stage
 
 | Stage | Example request | Skills |
 | --- | --- | --- |
-| Requirements | "Draft a hardware spec for a 3.3 V battery sensor node." | `hardware-specification` |
-| Planning | "Make a checklist from the spec." | `hardware-checklist` |
-| Architecture | "Compare architecture options for a 3.3 V battery-powered design before I pick an IC." | `design-assist` |
-| Calculation | "Calculate the feedback resistors for 3.3 V out, with worst case." | `eng-calc` |
-| Parts | "Find two other ADCs with suitable ratings, then check stock at Mouser and DigiKey." | `component-select`, `stock-select` |
-| Part check | "Check this MPN: pinout, package, footprint and pad mapping." | `component-check` |
+| Requirements | "Draft a hardware spec for a 3.3 V battery sensor node." | `hw-plan spec` |
+| Planning | "Make a checklist from the spec." | `hw-plan checklist` |
+| Architecture | "Compare architecture options for a 3.3 V battery-powered design before I pick an IC." | `hw-assist design` |
+| Calculation | "Calculate the feedback resistors for 3.3 V out, with worst case." | `hw-assist calc` |
+| Parts | "Find two other ADCs with suitable ratings, then check stock at Mouser and DigiKey." | `parts select`, then `parts stock` |
+| Part check | "Check this MPN: pinout, package, footprint and pad mapping." | `parts check` |
 | Library | "Add this MPN to the project library." | `kicad-part-start`, then `kicad-link-audit` |
-| Schematic | "Inspect U103 pin 8 in the saved schematic, then review possible gate-driver risks." | `sch-inspect`, `sch-review` |
-| PCB | "Review decoupling placement and gate routing on the saved PCB, and say what still needs DRC or a visual check." | `pcb-inspect`, `pcb-review` |
-| Bring-up | "Help me find the cause of startup oscillation and suggest the next safe measurement." | `debug-assist` |
+| Schematic | "Inspect U103 pin 8 in the saved schematic, then review possible gate-driver risks." | `sch-inspect`, `hw-review sch` |
+| PCB | "Review decoupling placement and gate routing on the saved PCB, and say what still needs DRC or a visual check." | `pcb-inspect`, `hw-review pcb` |
+| Bring-up | "Help me find the cause of startup oscillation and suggest the next safe measurement." | `hw-assist debug` |
 
 - **Save in KiCad first.** The scripts read the saved files only. A `~<project>.kicad_pro.lck` file means KiCad has the project open and may hold unsaved changes.
 - **Ask about narrow targets:** one sheet, one reference, one net. This gives faster and more exact answers than "review the whole board".
@@ -269,7 +253,10 @@ Hardware-Copilot/
 │       │   ├── SKILL.md
 │       │   ├── scripts/          # progress_preflight.py, register.py, sch_state.py, list_symbols.py
 │       │   └── tests/
-│       └── ...other skills...
+│       ├── parts/            # also hw-review/, hw-assist/, hw-plan/
+│       │   ├── SKILL.md          # picks a mode
+│       │   └── references/       # one file per mode, read only when used
+│       └── ...hw-docs/, git-workflow/
 ├── shared/
 │   └── evidence-baseline.md  # Copied word for word into every hardware skill
 ├── tools/
