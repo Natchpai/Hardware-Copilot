@@ -99,10 +99,10 @@ These are **reported test results**. They do not show that the scripts match KiC
 
 ## Make a change
 
-1. Fork the repo and branch from `dev`.
+1. Fork the repo and branch from `main`.
 2. Keep the change small and focused on one thing.
 3. Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for commit messages and the PR title, for example `fix(sch-inspect): handle empty sheet`.
-4. Open a pull request against `dev` and fill in the [PR template](.github/pull_request_template.md).
+4. Open a pull request against `main` and fill in the [PR template](.github/pull_request_template.md).
 5. For a release, bump `version` in `.claude-plugin/plugin.json` so plugin users get the update.
 
 ## Project rules
