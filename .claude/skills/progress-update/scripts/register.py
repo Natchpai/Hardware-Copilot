@@ -309,6 +309,11 @@ def lint(spec_text: str, checklist_text: str | None, rev_of=None,
     return finds
 
 
+def _finished(task: Record) -> bool:
+    """DONE or N/A: a row that can move to archive/. DEFERRED work stays live."""
+    return status_text(task.cells.get("status", "")).upper().startswith(("DONE", "N/A"))
+
+
 def size_findings(spec_text: str, spec: Register, cl: Register) -> list[list]:
     """INFO rows for records that grew past the lean-record limits (workflow.md)."""
     finds = []
@@ -336,7 +341,7 @@ def size_findings(spec_text: str, spec: Register, cl: Register) -> list[list]:
     tasks = cl.kind("task")
     done_gates = [g for g, r in cl.kind("gate").items()
                   if status_text(r.cells.get("status", "")).upper().startswith("DONE")
-                  and any(t.startswith(f"{g}-") for t in tasks)]
+                  and any(t.startswith(f"{g}-") and _finished(r2) for t, r2 in tasks.items())]
     if len(closed) >= ARCHIVE_CLOSED or done_gates:
         parts = []
         if len(closed) >= ARCHIVE_CLOSED:
