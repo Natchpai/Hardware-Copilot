@@ -9,11 +9,12 @@ AeroOptix-Horizon on 2026-11-21. Problems found there: a false
 fact written in five documents, long task rows, 20 skills of which 3 have
 tests, copied rules that drift, and `.claude/` copied into projects by hand.
 
-M10 makes up v4.1.0; its source is in the M10 section. M11 makes up v5.0.0.
+M10 makes up v4.1.0; its source is in the M10 section. M11 makes up v5.0.0,
+and M12 tasks 1 to 6 make up v5.1.0.
 
 ## M12: fixes from Rev A use
 
-Status: in progress (branch `feat/m12-real-use-fixes`).
+Status: tasks 1 to 6 done in v5.1.0 (PR #60); task 7 open.
 Scope: `tools/`, `.claude/hooks/protect_kicad_v2.py`, `sch-inspect`,
 `progress-update`, `hw-review`, `hw-docs`, `CLAUDE.md`, `engineering.md`,
 README, CONTRIBUTING, CI.
@@ -25,24 +26,25 @@ called, and `parts` was only read a few times (`VERIFIED`,
 hook missed some shell write forms, and the Rev A CHANGELOG section had 385
 bullets. The project `CLAUDE.md` suppressed an accepted LED finding by hand.
 
-- [ ] **1. `tools/usage_report.py`**: counts Skill calls, slash commands,
+- [x] **1. `tools/usage_report.py`**: counts Skill calls, slash commands,
   skill-script runs and `SKILL.md` reads from the session logs; counts only.
   5 tests.
-- [ ] **2. `sch-inspect` flags.** `component` shows `dnp`, `in_bom`,
+- [x] **2. `sch-inspect` flags.** `component` shows `dnp`, `in_bom`,
   `on_board` and `exclude_from_sim`, and `components` shows `dnp` and
   `in_bom`, as `null` when the file has no token.
-- [ ] **3. Hook write forms.** `sed --in-place`, `sed -Ei`, `perl -pi`,
+- [x] **3. Hook write forms.** `sed --in-place`, `sed -Ei`, `perl -pi`,
   `&>`, `&>>`, `>|`, versioned interpreters (`python3.12`), `rsync`,
   `xcopy`, `robocopy` and `dd of=`. Script files and paths built at runtime
   stay out of scope.
-- [ ] **4. Protection wording.** `CLAUDE.md` and the README say the hook
+- [x] **4. Protection wording.** `CLAUDE.md` and the README say the hook
   applies the levels the engineer sets, and list the defaults; no default
   changed.
-- [ ] **5. `long_changelog`** preflight INFO: a CHANGELOG section over 60
+- [x] **5. `long_changelog`** preflight INFO: a CHANGELOG section over 60
   bullets, or a spec revision on more than one top-level line. 4 tests.
-- [ ] **6. Accepted risks in `hw-review`**: a DEC that accepts a risk stops
+  On AeroOptix it flags `[Rev A]` (385 bullets).
+- [x] **6. Accepted risks in `hw-review`**: a DEC that accepts a risk stops
   repeat findings, never for connections, polarity, pins or labels.
-- [ ] **7. Measure again** with `usage_report.py --since <v5.0.0 date>` after a
+- [ ] **7. Measure again** with `usage_report.py --since 2026-12-05` after a
   few weeks of v5 use, then decide on `hw-assist`, `hw-plan` and `parts`.
 
 ## M11: lean records and nine skills
