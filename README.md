@@ -124,7 +124,7 @@ Plugin skills have a name prefix, for example `/hardware-copilot:sch-inspect`. A
    | `global-rules/git-workflow.md` to `~/.claude/rules/git-workflow.md` | Git safety baseline that `.claude/rules/git-workflow.md` builds on. Install once per user, not per project. It sits outside `.claude/rules/` so it does not load twice |
    | Global `kicad-*` skills from [kicad-workspace `skills-src/`](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src) | Library skills in [group 4](#4-libraries). Install once per user to `~/.claude/skills/` using that folder's README |
 
-   `tools/sync_project.py` (see [Update a project](#update-a-project)) copies the skills, rules and hooks for you. `CLAUDE.md`, `settings.json` and the global files you still copy by hand.
+   `tools/sync_project.py` (see [Update a project](#update-a-project)) copies the skills, rules and hooks for you, and `CLAUDE.md` and `settings.json` when the project has none. The global files you still copy by hand.
 
 2. Check `.claude/settings.json` (permissions) and `.claude/hooks/protect.json` (protection rules). Edit `protect.json` to change which files are blocked, asked about or allowed, which PDFs Claude may read, and which Git commands are blocked or asked about; no code change is needed. The guard runs on top of `settings.json`: if `protect.json` asks for a path, you still get a prompt even when `settings.json` allows it.
 3. Run `python tools/check_permissions.py <project root>` to check that `settings.json` agrees with `protect.json`.
@@ -134,7 +134,7 @@ Nothing installs or updates itself, and nothing is written back to your design o
 
 ### Update a project
 
-`tools/sync_project.py` copies `.claude/skills/`, `.claude/rules/` and `.claude/hooks/` from a release tag of this clone into a project. It does a dry run unless you pass `--apply`:
+`tools/sync_project.py` copies `.claude/skills/`, `.claude/rules/` and `.claude/hooks/` from a release tag of this clone into a project, and seeds `CLAUDE.md` and `.claude/settings.json` when they are missing. It does a dry run unless you pass `--apply`:
 
 ```text
 python tools/sync_project.py <project root> --ref v5.1.0              # show the plan
@@ -145,7 +145,8 @@ python tools/sync_project.py <project root> --ref v5.1.0 --apply      # write it
 - A file you edited in the project is kept and reported, unless you name it with `--overwrite <path>`.
 - Your own skills are never touched.
 - Files the release dropped are removed only if you did not edit them.
-- `settings.json`, `settings.local.json` and `memory/` are never written. For `settings.json` it prints the permission lines that differ, for you to merge.
+- `CLAUDE.md` and `.claude/settings.json` are copied only when the project has none (`seed` in the plan). After that they are yours: never updated or removed. Without `settings.json` the guard hook does not run. `--exclude CLAUDE.md` or `--exclude settings.json` stops the copy.
+- An existing `CLAUDE.md` or `settings.json`, and `settings.local.json` and `memory/`, are never written. For an existing `settings.json` it prints the permission lines that differ, for you to merge.
 - `--exclude skills/<name>` skips a path from then on.
 - On the first sync of a project you copied by hand, add `--baseline <old tag>`. Files equal to that release then update cleanly.
 

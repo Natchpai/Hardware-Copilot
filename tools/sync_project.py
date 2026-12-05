@@ -12,9 +12,13 @@ What it does:
   Hardware-Copilot clone at a git ref (default: the newest version tag), with
   `git show`, so a dirty working tree is never copied. Text files are
   written with LF line endings.
-- Never touches `.claude/settings.json`, `settings.local.json`, `memory/` or
-  `__pycache__`. For settings.json it prints what upstream has that the
-  project lacks (and the reverse); you merge that by hand.
+- Seeds `CLAUDE.md` and `.claude/settings.json` from the same ref only when
+  the project has none: copied once, never updated or removed later, and not
+  kept in the lock. Without settings.json the hooks are not registered.
+- Never writes an existing `CLAUDE.md` or `.claude/settings.json`, and never
+  touches `settings.local.json`, `memory/` or `__pycache__`. For an existing
+  settings.json it prints what upstream has that the project lacks (and the
+  reverse); you merge that by hand.
 - Keeps `.claude/hardware-copilot.lock.json` in the project: the ref, the
   version, the excluded paths and the sha256 of every file it wrote. With it:
   - a file unchanged since the last sync is updated or, when gone upstream,
@@ -26,6 +30,7 @@ What it does:
     --overwrite.
 - --exclude takes paths relative to `.claude/` (for example
   `skills/git-workflow`); they are stored in the lock and skipped from then on.
+  `--exclude CLAUDE.md` and `--exclude settings.json` stop the seed.
 - --baseline vX.Y.Z is for the first sync of a project copied by hand: files
   equal to that release count as synced from it, so they update, or leave
   when the release dropped them. Other differing files are still kept.
@@ -43,6 +48,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 SYNCED = (".claude/skills", ".claude/rules", ".claude/hooks")
 NEVER = (".claude/settings.json", ".claude/settings.local.json")
 NEVER_PARTS = ("memory", "__pycache__")
+SEEDED = ("CLAUDE.md", ".claude/settings.json")
 LOCK = ".claude/hardware-copilot.lock.json"
 
 
@@ -73,12 +79,30 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(normalize(data)).hexdigest()
 
 
+def excluded(path: str, exclude: list[str]) -> bool:
+    p = PurePosixPath(path)
+    rel = PurePosixPath(*p.parts[1:]) if p.parts[:1] == (".claude",) else p
+    return any(rel == PurePosixPath(e) or PurePosixPath(e) in rel.parents for e in exclude)
+
+
 def skipped(path: str, exclude: list[str]) -> bool:
     p = PurePosixPath(path)
     if path in NEVER or any(part in NEVER_PARTS for part in p.parts):
         return True
-    rel = PurePosixPath(*p.parts[1:]) if p.parts[:1] == (".claude",) else p
-    return any(rel == PurePosixPath(e) or PurePosixPath(e) in rel.parents for e in exclude)
+    return excluded(path, exclude)
+
+
+def seed_files(project: Path, source: Path, ref: str, exclude: list[str]) -> dict[str, bytes]:
+    """Upstream CLAUDE.md and settings.json the project does not have yet."""
+    out = {}
+    for path in SEEDED:
+        if excluded(path, exclude) or (project / path).exists():
+            continue
+        try:
+            out[path] = normalize(git(source, "show", f"{ref}:{path}", binary=True))
+        except SyncError:
+            pass  # not in this ref
+    return out
 
 
 def upstream_files(source: Path, ref: str, exclude: list[str]) -> dict[str, bytes]:
@@ -152,11 +176,15 @@ def plan(project: Path, source: Path = SOURCE, ref: str | None = None,
                 actions.append(("keep", path, "gone upstream but edited in the project"))
         elif l is not None:
             actions.append(("local", path, "project file, not from Hardware-Copilot"))
+    seeds = seed_files(project, source, ref, excl)
+    for path in seeds:
+        actions.append(("seed", path, "missing in project; copied once, never updated"))
+    settings = {} if ".claude/settings.json" in seeds else settings_diff(project, source, ref)
     return {"project": str(project), "source": str(source), "ref": ref,
             "commit": git(source, "rev-parse", f"{ref}^{{commit}}").strip(),
             "version": upstream_version(source, ref), "exclude": excl,
-            "actions": actions, "upstream": up, "lock": lock,
-            "settings": settings_diff(project, source, ref)}
+            "actions": actions, "upstream": up, "seeds": seeds, "lock": lock,
+            "settings": settings}
 
 
 def settings_diff(project: Path, source: Path, ref: str) -> dict:
@@ -166,7 +194,7 @@ def settings_diff(project: Path, source: Path, ref: str) -> dict:
         return {"note": "no upstream settings.json"}
     f = project / ".claude" / "settings.json"
     if not f.is_file():
-        return {"note": "project has no .claude/settings.json; copy the upstream one by hand if wanted"}
+        return {"note": "project has no .claude/settings.json and it is excluded from the seed; copy the upstream one by hand if wanted"}
     try:
         loc = json.loads(f.read_text(encoding="utf-8"))
     except ValueError as exc:
@@ -193,6 +221,9 @@ def apply(p: dict) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(p["upstream"][path])
             files[path] = sha(p["upstream"][path])
+        elif action == "seed":
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(p["seeds"][path])  # not in the lock: the project owns it now
         elif action == "same":
             files[path] = sha(p["upstream"][path])
         elif action == "remove":
@@ -217,6 +248,10 @@ def report(p: dict, applied: bool) -> str:
         if action != "same":
             lines.append(f"  {action:<6} {path}" + (f"  ({why})" if why else ""))
     lines.append("summary: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    if "CLAUDE.md" in p["seeds"]:
+        lines.append("CLAUDE.md: fill in the Project and Layout sections")
+    if ".claude/settings.json" in p["seeds"]:
+        lines.append(f"settings.json: check the permissions, then run python tools/check_permissions.py \"{p['project']}\"")
     if p["settings"]:
         lines.append("settings.json (not changed; merge by hand):")
         for k, v in p["settings"].items():
@@ -248,7 +283,7 @@ def main() -> int:
         print(f"sync_project: {exc}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps({k: v for k, v in p.items() if k not in ("upstream", "lock")}, indent=1))
+        print(json.dumps({k: v for k, v in p.items() if k not in ("upstream", "seeds", "lock")}, indent=1))
     else:
         print(report(p, args.apply))
     return 0
