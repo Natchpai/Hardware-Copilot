@@ -19,7 +19,7 @@ numbers, or find a fault.
 
 ## Modes
 
-Pick the mode from `$ARGUMENTS` or the request, then read only that mode's
+Pick the mode from the arguments or the request, then read only that mode's
 reference file. If the request is unclear, ask.
 
 | Mode | Use for | Read |

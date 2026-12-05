@@ -394,6 +394,10 @@ def check_docs(repo: Path, since: str, mds: list[str], untracked: set, spec: Pat
     defined = set()
     if spec and spec.exists():
         defined = register.records(spec.read_text(encoding="utf-8"), open_prefix).ids()
+        # Rows moved to archive/ next to the spec stay defined, so citing a
+        # closed item there is not an undefined_id (workflow.md "Closed rows").
+        for old in sorted((spec.parent / "archive").glob("*.md")):
+            defined |= register.records(old.read_text(encoding="utf-8"), open_prefix).ids()
     if id_prefixes:
         prefixes = sorted(id_prefixes)
     else:

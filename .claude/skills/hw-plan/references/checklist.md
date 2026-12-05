@@ -25,7 +25,7 @@ Human engineers keep authority over decisions, approvals, and gate closure.
 
 ## Audit Output
 
-Report ID coverage and topic coverage separately. ID coverage is a script or exact-match count and is `VERIFIED`. Topic coverage (a requirement is covered by a task that has no ID link) is a judgment and is `ASSUMED`. Do not mix the two.
+Report ID coverage and topic coverage separately. ID coverage is a script or exact-match count and is `VERIFIED`. Topic coverage (a requirement is covered by a task that has no ID link) is a judgment and is `ASSUMED`. Do not mix the two. An ID that a task names only inside a range ("IF-010 to IF-024") is topic coverage: count it on its own row. Count requirement IDs from every spec table that defines them, not only the register.
 
 1. A counts table. Use a script for the counts when the files are large.
 

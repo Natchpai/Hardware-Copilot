@@ -37,8 +37,13 @@ logs only `progress-update`, `git-workflow`, `hw-docs`, `sch-inspect`,
   and reads only `references/<mode>.md`; the old bodies moved there word for
   word, with one evidence baseline per skill.
 - [ ] **4. Release v5.0.0:** version bump, README "What's new", tag.
-- [ ] **5. Try each merged skill** from a plain request in a real session and
-  check that Claude picks the right mode.
+- [x] **5. Try each merged skill** from a plain request and check that
+  Claude picks the right mode. Three fresh agents on 2026-12-05 picked
+  `hw-review sch`, `parts stock` then `parts check`, `hw-assist calc` and
+  `hw-plan checklist audit` from requests that named no skill. Fixes from
+  that run: no `$ARGUMENTS` text in the routers (it renders empty with no
+  arguments), range IDs in the checklist audit, where to find the spec in
+  `hw-review`, and archived IDs count as defined in preflight.
 
 ## M10: permission guard and one workflow rule
 

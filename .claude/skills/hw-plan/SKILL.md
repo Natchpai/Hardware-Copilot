@@ -21,7 +21,7 @@ request, and audits the checklist against the spec. After that,
 
 ## Modes
 
-Pick the mode from `$ARGUMENTS` or the request, then read only that mode's
+Pick the mode from the arguments or the request, then read only that mode's
 reference file. If unclear, ask.
 
 | Mode | Use for | Read |

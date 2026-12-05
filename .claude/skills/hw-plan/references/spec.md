@@ -11,7 +11,7 @@ Load only the template the mode needs; load both only to translate or compare. A
 
 ## Modes
 
-Pick the mode from `$ARGUMENTS` or the request. If unclear, ask.
+Pick the mode from the arguments or the request. If unclear, ask.
 
 - **Beginner:** collect intended use, functions, operating environment, available power, interfaces, size, quantity, budget and constraints in plain language. Accept unknown answers.
 - **General:** write measurable functional, electrical, interface, PCB, mechanical and manufacturing requirements from confirmed information.

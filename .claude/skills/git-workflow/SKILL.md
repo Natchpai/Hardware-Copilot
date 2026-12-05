@@ -56,7 +56,7 @@ body.
   draft when validation is `NOT_VERIFIED`.
 
 ## Dispatch
-Interpret `$ARGUMENTS` as one of:
+Interpret the arguments (or the request) as one of:
 - `status`: inspect only.
 - `branch [name]`: propose creating or switching a branch.
 - `commit [scope]`: propose and, after approval, create focused commit(s).

@@ -18,7 +18,7 @@ approval. Inspect skills collect evidence; this skill judges what it means.
 
 ## Modes
 
-Pick the mode from `$ARGUMENTS` or the target, then read only that mode's
+Pick the mode from the arguments or the target, then read only that mode's
 reference file. A sheet, net or circuit concern is `sch`; placement, routing,
 copper or a board area is `pcb`. If both apply, run `sch` first, then `pcb`.
 
@@ -52,6 +52,9 @@ copper or a board area is `pcb`. If both apply, run `sch` first, then `pcb`.
   the project open and may hold unsaved changes; say so.
 - Query only the requested scope, with `sch-inspect` or `pcb-inspect` when
   installed.
+- Find the requirements record with a file search (for example `*SPEC*.md`
+  under the project's documents folder) and cite its IDs in findings. If
+  there is none, say so and treat the operating range as `ASSUMED`.
 - Severity rates one finding, not the design: `CRITICAL`, `MAJOR`, `MINOR`,
   `INFO`. Each finding also has a status (Confirmed defect, Potential risk,
   or undecided / `NOT_VERIFIED`) and an evidence label.
