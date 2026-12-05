@@ -42,8 +42,11 @@ This file adds:
 
 - **Protected paths.** The `.claude/hooks/protect_kicad_v2.py` PreToolUse
   hook (rules in `.claude/hooks/protect.json`, order deny > ask > allow) and
-  the permission lists in `.claude/settings.json` control edits to KiCad
-  files, `library/` and `templates/`, PDF reads and risky Git commands;
+  the permission lists in `.claude/settings.json` apply the levels the
+  engineer sets for KiCad files, `library/`, `templates/`, PDF reads and risky
+  Git commands. The shipped defaults ask before `.kicad_sch` and `.kicad_pcb`
+  edits, deny `templates/`, `.kicad_wks` and `.wrl`, and allow `.kicad_pro`,
+  library and 3D files so the `kicad-*` skills can run;
   Hardware-Copilot `tools/check_permissions.py` checks that they agree. If the hook blocks or asks, report
   it; never edit the hook, `protect.json` or the permissions to get access,
   and do not work around a block with shell commands. A permission `allow` is
