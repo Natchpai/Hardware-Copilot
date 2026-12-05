@@ -4,7 +4,29 @@ Claude Code skills for hardware engineering with **KiCad 10**. They help with re
 
 **Hardware-Copilot helps you make engineering decisions. It does not approve designs, and it does not replace you, KiCad ERC/DRC, datasheets, simulation, or testing on real hardware.**
 
-## What's new in v4.3.0
+## What's new in v4.4.0
+
+Fewer records, fewer questions (#55). On a 13-sheet project the records grew faster than the design: small acceptances became decisions, every unknown became an open item plus a task, and the spec got 9 revisions in 4 days.
+
+- **Rules.** `workflow.md` adds "Keep records lean".
+  - A DEC only for a choice a later change could break: part, value or rating, topology, interface, layout rule. "Fine as drawn" is one clause in a task.
+  - An OPEN only when it blocks a gate. Team questions go to the team-messages file.
+  - One spec revision per pull request. A change-note row is at most two sentences.
+  - Finished notes go to `archive/` next to the spec, frozen.
+  - At most 3 questions per task, asked at the end.
+  - An open check records its result only when it changes a value or closes an item.
+- **progress-update: one mode.**
+  - `light`, `sync` and `full` are gone. It edits the spec, the checklist and only the records that own a changed value, and skips `archive/`.
+  - README and CHANGELOG are left to `hw-docs` before a pull request.
+  - The open revision is measured against the default branch, not `HEAD`.
+  - At most 3 `review:*` questions; the rest are listed. The report is at most 15 lines. Tier 0 means no work.
+  - No script changes.
+
+**Breaking:** `/progress-update light` and `/progress-update sync` no longer exist. Run `/progress-update`, then `hw-docs` before a pull request.
+
+To upgrade a project: `python tools/sync_project.py <project root> --ref v4.4.0`, check the plan, then add `--apply`. No `settings.json` change.
+
+## Changes in v4.3.0
 
 Size the work by the change. A wire move no longer costs as much as a new IC (#51, #52).
 
@@ -194,7 +216,7 @@ These are global skills. They run from `~/.claude/skills/` in every project. The
 | --- | --- | --- |
 | `git-workflow` | Git status, commits and PRs, each with your approval | Used |
 | `hw-docs` | Creates or updates the root README and CHANGELOG from confirmed facts, and records a phase you declare | Used |
-| `progress-update` | Updates the spec, checklist, design records, README and CHANGELOG from saved CAD data, Git history and session decisions, and reviews open items, task status and summary lists for stale entries; closes nothing without your answer; run by name only | Used |
+| `progress-update` | Updates the spec, checklist and the records that own a changed value from saved CAD data, Git history and session decisions, with as few new records as possible; asks at most 3 questions about stale entries; closes nothing without your answer; run by name only | Used |
 
 An inspect skill **collects evidence**. A review skill **explains what the evidence means**. Inspect output alone does not mean a design is correct.
 
