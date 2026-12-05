@@ -6,149 +6,34 @@ Claude Code skills for hardware engineering with **KiCad 10**. They help with re
 
 ## What's new in v4.4.0
 
-Fewer records, fewer questions (#55). On a 13-sheet project the records grew faster than the design: small acceptances became decisions, every unknown became an open item plus a task, and the spec got 9 revisions in 4 days.
+Fewer records, fewer questions (#55).
 
-- **Rules.** `workflow.md` adds "Keep records lean".
-  - A DEC only for a choice a later change could break: part, value or rating, topology, interface, layout rule. "Fine as drawn" is one clause in a task.
-  - An OPEN only when it blocks a gate. Team questions go to the team-messages file.
-  - One spec revision per pull request. A change-note row is at most two sentences.
-  - Finished notes go to `archive/` next to the spec, frozen.
-  - At most 3 questions per task, asked at the end.
-  - An open check records its result only when it changes a value or closes an item.
-- **progress-update: one mode.**
-  - `light`, `sync` and `full` are gone. It edits the spec, the checklist and only the records that own a changed value, and skips `archive/`.
-  - README and CHANGELOG are left to `hw-docs` before a pull request.
-  - The open revision is measured against the default branch, not `HEAD`.
-  - At most 3 `review:*` questions; the rest are listed. The report is at most 15 lines. Tier 0 means no work.
-  - No script changes.
+- **Rules.** `workflow.md` adds "Keep records lean":
+  - add a DEC only for a choice a later change could break (part, value or rating, topology, interface, layout rule);
+  - add an OPEN only when it blocks a gate;
+  - one spec revision per pull request;
+  - finished notes go to `archive/` next to the spec;
+  - at most 3 questions per task, asked at the end.
+- **progress-update has one mode.** It edits the spec, the checklist and only the records that own a changed value. README and CHANGELOG are left to `hw-docs` before a pull request.
 
 **Breaking:** `/progress-update light` and `/progress-update sync` no longer exist. Run `/progress-update`, then `hw-docs` before a pull request.
 
 To upgrade a project: `python tools/sync_project.py <project root> --ref v4.4.0`, check the plan, then add `--apply`. No `settings.json` change.
 
-## Changes in v4.3.0
+Older changes and their upgrade steps are in [Releases](https://github.com/Natchpai/Hardware-Copilot/releases).
 
-Size the work by the change. A wire move no longer costs as much as a new IC (#51, #52).
+## How it works
 
-- **sch-inspect 1.5.0: `diff`.**
-  - Compares the netlist of the saved files with a git ref (default `HEAD`) and gives a tier: 0 nothing in the netlist, 1 fields or net names, 2 parts or pin groups. `tier3_hints` point at a new IC, power net or sheet; a design decision (tier 3) is never detected.
-  - Compares value, footprint, `lib_id`, DNP, BOM and board flags, pin types and every user field (`Rate`, MFR, LCSC, ...); `Sim.*` is skipped. Duplicate and unannotated refs are counted.
-  - `--erc` runs ERC on a temp copy with the project library tables. Violations you excluded in KiCad are not counted.
-  - Non-ASCII folder names work. A sheet outside the project folder is an error, not a silent omission.
-- **progress-update.**
-  - Preflight reports the `tier` against `--since` and runs ERC when the tier asks. `--tier-only` prints just the tier; `--no-tier` skips the export; `--verbose` lists names in INFO rows.
-  - Parts whose schematic `STATUS` is `CHECKED` skip the library checks (`human_checked`). The check is keyed by library nickname and lapses when the library file is saved after the sheet (`human_check_older_than_file`).
-  - Less noise: single-use labels are one count line; part names such as "H743" in `STM32H743VIT6` are no longer a missing reference.
-  - **New:** `sch_state.py` writes `schematic-state.md`, one table per sheet with the nets that leave it. The spec links to it instead of copying part lists.
-  - `SKILL.md`: a tier table in step 0; step 3 traces only what the tier lists.
-- **Rules.** `workflow.md` adds "Change size" (get the tier first, do only its work) and records a stated decision at once; records cite nets and pins. `engineering.md` reads `STATUS` = `CHECKED` as human evidence. The `CLAUDE.md` template points to `git-workflow.md` for Git.
-- **CI** also runs `test_fixes.py` and `test_sch_state.py`.
+A project set up with Hardware-Copilot has four parts:
 
-To upgrade a project: `python tools/sync_project.py <project root> --ref v4.3.0`, check the plan, then add `--apply`. No `settings.json` change. The tier needs `kicad-cli`; without it the tier is `NOT_VERIFIED` and the skills work as before.
+| Part | Where | What it does |
+| --- | --- | --- |
+| Rules | `CLAUDE.md`, `.claude/rules/` | Loaded every session: design authority, evidence labels, phases and records, PDF and Git rules |
+| Guard | `.claude/hooks/protect_kicad_v2.py`, `protect.json` | PreToolUse hook that blocks or asks before KiCad and library edits, PDF reads and risky Git commands |
+| Skills | `.claude/skills/<name>/` | One folder per task; Claude loads only the skills a request needs |
+| Scripts | `scripts/` inside `sch-inspect`, `pcb-inspect`, `progress-update` | Read the saved KiCad files and project records, print JSON, change nothing |
 
-## Changes in v4.2.0
-
-Bug fixes found in a review of the skills against a real 13-sheet KiCad 10 project, each with a regression test (#45 to #48), and four new inspect options.
-
-- **sch-inspect 1.4.0.**
-  - `project-net` no longer calls the shared pin of a multi-unit symbol ambiguous, and lists each pin once.
-  - `pins`, `local-net` and `connected-pins` use the unit and reference of each sheet instance.
-  - `local-net` sees a pin or power symbol placed directly on a pin (new status `PIN_CONTACT_ONLY`).
-  - `connected-pins` finds parent pins joined by a label.
-  - `net "SS/TR"` matches a label saved as `SS{slash}TR`; `~{RESET}` is a name, not a bus.
-  - `component` prints every property; `summary` adds `component_count`.
-  - `--project <dir>` uses the `.kicad_pro` name; `--prefix '#'` works.
-  - Every nested list honours `--limit`, and the top-level `truncated` covers them. **New:** `--limit 0` means no limit.
-- **pcb-inspect 1.2.0.**
-  - An unrouted net is no longer `MISSING` in `tracks`, `vias` or `zones` on a KiCad 10 board.
-  - `net` finds a net that has only tracks, vias or zones.
-  - Zones inside footprints are counted.
-  - `footprint` gives `side`, and `nearby --layer` rejects unknown layers.
-  - **New:** `pads` gives `rotation_deg` and `drill_mm`; `pad-distance --group` measures a split exposed pad; `summary` gives `generator_version` and layer user names.
-- **progress-update.**
-  - Preflight reads bold or title-case statuses, backticked IDs and the checklist template's `| Revision |` row.
-  - It reports a revision entered twice, and no longer counts "Closed-loop ..." as closed.
-  - It leaves `.claude/` out of the em dash count and uses `MFR.P/N` for the LCSC check.
-- **Skills.**
-  - sch-review and progress-update trace ICs with `local-net --limit 0`.
-  - hw-docs can record a phase in a README created without one.
-  - PDF and NotebookLM wording matches `pdf.md` in four skills.
-- **Both scripts:** argument errors are JSON on stderr.
-- **`tools/check_skills.py`:** rejects an empty folded description, and checks `kicad-*` names against `~/.claude/skills` when present.
-
-To upgrade a project: `python tools/sync_project.py <project root> --ref v4.2.0`, check the plan, then add `--apply`. No `settings.json` change.
-
-## Changes in v4.1.0
-
-**v4.1.1:** the guard now sees protected commands inside shell syntax. In v4.1.0, `if ...; then git push origin main; fi`, a `for ... do` loop, `( )`, `{ }`, `!`, a background `&`, `$(...)`, `timeout`, `env -u X`, and a heredoc fed to `bash` or `python` all ran with no prompt. `git tag --contains X` and `git pull --rebase=false` no longer ask. To upgrade, sync the hook with `tools/sync_project.py`.
-
-The guard in `.claude/hooks/` now covers PDF reads and Git commands as well as KiCad file edits. Each project sets its levels in `protect.json`.
-
-- **Git guard.** `protect_kicad_v2.py` reads git and gh commands with flags in any order, and follows `cd`, `git -C`, env prefixes and `bash -c`. The `git` block of `protect.json` names the checks:
-  - deny: a push to `main` or `master` (also `HEAD:main`, `+main`, `--all`, and a bare `git push` while on `main`), `--force`, `-f` or a `+refspec`, `reset --hard`, `clean -f`, `gh pr merge`;
-  - ask: `--force-with-lease`, `push --delete` or `:branch`, pushing tags, `branch -d`, `-D` or `-m`, `tag`, `gh release`, `rebase`, `commit --amend`.
-  - Why: in v4.0, `git push origin --delete <branch>` ran with no prompt, because `settings.json` allows `git push *` and its deny rules match only by prefix.
-- **PDF rule per project.** The `pdf` block has deny, ask and allow globs, case-insensitive, checked for the Read tool and for shell commands that name a `.pdf`. Defaults: schematic and manufacturing PDFs are denied, reports and the scratchpad are allowed, and every other PDF asks.
-- **Datasheet fallback.** A datasheet PDF moves from "never" to "ask". NotebookLM stays the default. Claude reads a datasheet PDF only after you approve that file in chat, reads only the pages it needs, cites file, revision, page and table, and never uploads it.
-- **Rule order** in the guard is now deny > ask > allow, like Claude Code. A denied or asked glob wins over an allowed folder: a `.kicad_sch` under `scratchpad/` now asks, and a `.wrl` under `library/` is denied.
-- **`settings.json` is shorter.** The `Edit(...)` allows that the blanket `Edit` already covers, and the Git and PDF prefix rules, are gone; the guard owns them. `gh pr merge` stays denied as a second line.
-- **One `workflow.md`** replaces `hardware-workflow.md` and `project-workflow.md`.
-- `tools/check_permissions.py` checks the `protect.json` shape, the git check names, the PDF deny in both folder spellings, and the hook matcher (now with `Read`). `tools/tests/test_hook.py` covers the guard.
-
-### Upgrading from v4.0
-
-1. `python tools/sync_project.py <project root> --ref v4.1.0`, check the plan, then add `--apply`. It replaces the hook and an unedited `protect.json`, and removes the two old workflow rules.
-2. Merge `settings.json` by hand from the printed diff: add `Read` to the hook matcher and drop the lines the guard now owns.
-3. If you edited `protect.json`, add the `pdf` and `git` blocks from the release copy.
-4. Run `python tools/check_permissions.py <project root>`.
-5. In the project `CLAUDE.md`, point to `workflow.md` instead of the two old rules.
-
-## Changes in v4.0.0
-
-**v4.0.1:** the `progress-update` preflight ignores `.kicad_pro` files under `.claude/`. In v4.0.0, the `sch-inspect` test fixture made a synced project show two KiCad projects, so the preflight stopped unless you passed `--project`.
-
-v4.0.0 removes and merges skills (see **Upgrading from v3**). It also adds checks so that skills, rules and project copies stay in step.
-
-- **One table reader for the spec and checklist** (`progress-update/scripts/register.py`).
-  - It reads DEC, OPEN, REF, task, gate and change-note rows by header name, then by position.
-  - `register.py lint` and the preflight report `duplicate_id`, `bad_status`, `closed_no_date`, `rev_order`, `long_task` and REF revision drift.
-  - A DEC that cites `OPEN-031 item 5` now matches only rows that name that item.
-- **One history.** The spec change-note is the design history. `progress-update sync` writes one CHANGELOG pointer line per spec revision instead of a second copy.
-- **`hw-docs`** replaces `hw-git-readme`, `hw-git-changelog` and `hw-phase-record`, with readme, changelog and phase modes.
-- **`table` mode** in `stock-select` (price, stock and lead time) and in `component-select` (specs). These replace `price-compare-table` and `part-spec-table`.
-- **`hardware-checklist` rule 10:** a task row holds the statement, the current state and `Left:`. History goes to the spec change-note.
-- **One source for each rule.**
-  - `shared/evidence-baseline.md` is copied word for word into every hardware skill.
-  - `tools/check_skills.py` and `tools/check_permissions.py` catch drift, in CI and on any project.
-  - New rule `.claude/rules/project-workflow.md` holds the spec, checklist and doc cycle, team messages and open checks (merged into `workflow.md` in v4.1.0).
-  - The `CLAUDE.md` template has Project and Layout placeholders.
-- **`sch-inspect` 1.3.0:**
-  - `netlist` and `netlist-compare` check the `project-net` graph against KiCad's own netlist.
-  - They run `kicad-cli` only when you ask, on a temp copy of the sheets.
-  - On a real 13-sheet project: 176 nets and 838 pins, 0 differences.
-- **`tools/sync_project.py`** updates a project's skills, rules and hooks from a release tag.
-  - It does a dry run by default and keeps a lock file.
-  - It never writes `settings.json`.
-
-### Upgrading from v3
-
-| Removed in v4.0.0 | Use instead |
-| ------------------ | --- |
-| `hw-git-readme` | `hw-docs readme` |
-| `hw-git-changelog` | `hw-docs changelog` |
-| `hw-phase-record` | `hw-docs phase` |
-| `hw-git-session-log` | none (removed) |
-| `price-compare-table` | `stock-select table` |
-| `part-spec-table` | `component-select table` |
-
-For a project that copied v3 by hand, run `python tools/sync_project.py <project root> --ref v4.0.0 --baseline <the v3 tag you copied>`. Check the plan, then add `--apply`. Files you edited are kept and listed. Merge the printed `settings.json` lines by hand.
-
-## Changes in v3.4.0
-
-- `progress-update` reviews open items, task status and summary lists (`review:*` findings) and asks before closing anything; `light` and `sync` modes; one spec revision per commit.
-- `hardware-checklist` uses the spec's open-item table as the only register.
-
-Earlier changes are in [Releases](https://github.com/Natchpai/Hardware-Copilot/releases).
+The plugin install gives you the skills only. The copy or sync install gives you all four parts.
 
 ## Skills
 
@@ -228,6 +113,7 @@ An inspect skill **collects evidence**. A review skill **explains what the evide
 - Python 3.10 or later, standard library only. Tested on Python 3.14 (Windows) and in GitHub Actions (`ubuntu-latest`).
 - KiCad 10 saved files (`.kicad_sch` version `20260306`, `.kicad_pcb` version `20260206`). Older file formats are not tested.
 - Optional: the global library skills from [kicad-workspace](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src), and [notebooklm-py](https://github.com/teng-lin/notebooklm-py) for datasheet questions.
+- Optional: `kicad-cli`, for the change tier and ERC in `sch-inspect diff` and the `progress-update` preflight. Without it the tier is `NOT_VERIFIED`.
 
 ## Install
 
@@ -257,9 +143,11 @@ Plugin skills have a name prefix, for example `/hardware-copilot:sch-inspect`. A
    | `global-rules/git-workflow.md` to `~/.claude/rules/git-workflow.md` | Git safety baseline that `.claude/rules/git-workflow.md` builds on. Install once per user, not per project. It sits outside `.claude/rules/` so it does not load twice |
    | Global `kicad-*` skills from [kicad-workspace `skills-src/`](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src) | Library skills in [group 5](#5-libraries). Install once per user to `~/.claude/skills/` using that folder's README |
 
+   `tools/sync_project.py` (see [Update a project](#update-a-project)) copies the skills, rules and hooks for you. `CLAUDE.md`, `settings.json` and the global files you still copy by hand.
+
 2. Check `.claude/settings.json` (permissions) and `.claude/hooks/protect.json` (protection rules). Edit `protect.json` to change which files are blocked, asked about or allowed, which PDFs Claude may read, and which Git commands are blocked or asked about; no code change is needed. The guard runs on top of `settings.json`: if `protect.json` asks for a path, you still get a prompt even when `settings.json` allows it.
-3. Open the project in Claude Code and ask an engineering question in normal language. You can also call a skill by name.
-4. Keep schematic and PCB files under your control. Review every design change Claude proposes.
+3. Run `python tools/check_permissions.py <project root>` to check that `settings.json` agrees with `protect.json`.
+4. Open the project in Claude Code and ask an engineering question in normal language. You can also call a skill by name.
 
 Nothing installs or updates itself, and nothing is written back to your design on its own. Inspect and review skills never change KiCad design or library files. Protected files change only through an edit you approve, for example with the global library sync skills. The guard asks before every schematic and PCB edit. Every Git write needs your approval.
 
@@ -268,8 +156,8 @@ Nothing installs or updates itself, and nothing is written back to your design o
 `tools/sync_project.py` copies `.claude/skills/`, `.claude/rules/` and `.claude/hooks/` from a release tag of this clone into a project. It does a dry run unless you pass `--apply`:
 
 ```text
-python tools/sync_project.py <project root> --ref v4.1.0              # show the plan
-python tools/sync_project.py <project root> --ref v4.1.0 --apply      # write it
+python tools/sync_project.py <project root> --ref v4.4.0              # show the plan
+python tools/sync_project.py <project root> --ref v4.4.0 --apply      # write it
 ```
 
 - It keeps `.claude/hardware-copilot.lock.json` in the project with a hash of each file it wrote.
@@ -280,91 +168,62 @@ python tools/sync_project.py <project root> --ref v4.1.0 --apply      # write it
 - `--exclude skills/<name>` skips a path from then on.
 - On the first sync of a project you copied by hand, add `--baseline <old tag>`. Files equal to that release then update cleanly.
 
-`tools/check_permissions.py <project root>` checks that the project's `settings.json` still agrees with `protect.json`.
+## Use
 
-### Example requests
+Open the KiCad project folder in Claude Code and ask in normal language. Claude picks the skills; you can also call one by name, for example `/sch-inspect`.
 
-- "Compare architecture options for a 3.3 V battery-powered design before I pick an IC."
-- "Find two other ADCs with suitable ratings, then check stock at Mouser and DigiKey."
-- "Inspect U103 pin 8 in the saved schematic, then review possible gate-driver risks."
-- "Review decoupling placement and gate routing on the saved PCB, and say what still needs DRC or a visual check."
-- "Help me find the cause of startup oscillation and suggest the next safe measurement."
+### By design stage
+
+| Stage | Example request | Skills |
+| --- | --- | --- |
+| Requirements | "Draft a hardware spec for a 3.3 V battery sensor node." | `hardware-specification` |
+| Planning | "Make a checklist from the spec." | `hardware-checklist` |
+| Architecture | "Compare architecture options for a 3.3 V battery-powered design before I pick an IC." | `design-assist` |
+| Calculation | "Calculate the feedback resistors for 3.3 V out, with worst case." | `eng-calc` |
+| Parts | "Find two other ADCs with suitable ratings, then check stock at Mouser and DigiKey." | `component-select`, `stock-select` |
+| Part check | "Check this MPN: pinout, package, footprint and pad mapping." | `component-check` |
+| Library | "Add this MPN to the project library." | `kicad-part-start`, then `kicad-link-audit` |
+| Schematic | "Inspect U103 pin 8 in the saved schematic, then review possible gate-driver risks." | `sch-inspect`, `sch-review` |
+| PCB | "Review decoupling placement and gate routing on the saved PCB, and say what still needs DRC or a visual check." | `pcb-inspect`, `pcb-review` |
+| Bring-up | "Help me find the cause of startup oscillation and suggest the next safe measurement." | `debug-assist` |
+
+- **Save in KiCad first.** The scripts read the saved files only. A `~<project>.kicad_pro.lck` file means KiCad has the project open and may hold unsaved changes.
+- **Ask about narrow targets:** one sheet, one reference, one net. This gives faster and more exact answers than "review the whole board".
+- **Inspect, then review.** Inspect output is evidence, not a verdict.
+
+### Keep the records up to date
+
+The project spec owns requirement IDs, decisions (`DEC-xxx`) and open items (`OPEN-xxx`). The checklist owns gates and tasks. After you decide something or edit the schematic:
+
+1. Tell Claude what you decided. It records your words, following "Keep records lean" in `workflow.md`.
+2. Run `/progress-update`. It gets the change tier first (0 means no work), then updates the spec, the checklist and only the records that own a changed value. It asks at most 3 questions and closes nothing without your answer.
+3. Before a pull request, ask `hw-docs` to add the CHANGELOG line for the spec revision and sync the README.
+4. Ask Claude to commit and open a pull request with `git-workflow`. Each Git step waits for your approval.
+
+To set a phase, say it, for example "We are in PRELIMINARY now". `hw-docs` records it. Claude never infers the phase.
+
+### What Claude does and does not do
+
+- It **proposes** a design change (change, reason, impact, risk, how to verify) and edits KiCad or library files only after you approve that specific change.
+- Every significant statement carries an evidence label: `VERIFIED`, `ASSUMED`, `ESTIMATED` or `NOT_VERIFIED`.
+- ERC, DRC, visual checks and tests on real hardware stay your job.
 
 ## Inspection commands
 
 The inspect scripts use only the Python standard library and print JSON with a size limit. See each skill's `SKILL.md` and the script's `--help` for the **current syntax and options**.
 
-- **Schematic:** `summary`, `components`, `component`, `sheet`, `pins`, `local-net`, `hier-net`, `connected-pins`, `instances`, `project-net`, `net`, `bus`.
+- **Schematic:** `summary`, `components`, `component`, `sheet`, `pins`, `local-net`, `hier-net`, `connected-pins`, `instances`, `project-net`, `net`, `bus`, `netlist`, `netlist-compare`, `diff`.
 - **PCB:** `summary`, `footprint`, `pads`, `nets`, `net`, `tracks`, `vias`, `zones`, `nearby`, `pad-distance`.
+
+`netlist`, `netlist-compare` and `diff` run `kicad-cli` on a temporary copy, or read an export you made.
 
 Queries read the **saved** `.kicad_sch` and `.kicad_pcb` files, not unsaved edits in the KiCad editor. Shared nets, pad-center distances and track or via geometry do not prove copper is connected, clearances are met, or the board is correct. Anything unsupported or unclear is reported as `NOT_VERIFIED`, not guessed.
 
-## Tests and CI
+## Tests
 
-Run the synthetic tests from the repository root:
+GitHub Actions runs the synthetic tests, the `progress-update` tests and the repo checks (`tools/check_skills.py`, `tools/check_permissions.py`, `tools/tests/`) on every push and PR. Golden tests use real KiCad designs kept outside Git; they are opt-in and **SKIP** when no project is set.
 
-```sh
-python -m unittest discover -s .claude/skills/sch-inspect/tests -p 'test_query_sch.py' -v
-python -m unittest discover -s .claude/skills/pcb-inspect/tests -p 'test_query_pcb.py' -v
-python .claude/skills/progress-update/tests/test_review_items.py
-python .claude/skills/progress-update/tests/test_register.py
-```
-
-The `progress-update` regression cases read the history of the project the review was built on; in any other repository they **SKIP**.
-
-**Golden tests** use real KiCad designs kept outside Git under `hardware/`. They are opt-in. With no project set, they **SKIP** instead of claiming a pass. A project path that is set but wrong makes them **FAIL**. See each test module for its environment variable and command.
-
-Schematic golden tests need two variables. With either one unset, they skip.
-
-- `KICAD_GOLDEN_PROJECT`: absolute path of the project's root `.kicad_sch` file.
-- `KICAD_GOLDEN_EXPECT`: absolute path of a JSON file with the expected values for that project.
-
-```sh
-KICAD_GOLDEN_PROJECT=/abs/path/Top.kicad_sch \
-KICAD_GOLDEN_EXPECT=/abs/path/golden.json \
-python .claude/skills/sch-inspect/tests/run_tests.py --pattern test_query_sch_golden.py --label golden
-```
-
-The JSON file holds a list of `cases`. Each case runs one `query_sch.py` command and checks its result. Start from [golden.example.json](.claude/skills/sch-inspect/tests/golden.example.json), which holds the values of one real project, and replace them with values you checked in KiCad.
-
-| Key | Meaning |
-| --- | --- |
-| `name` | Label shown when the case fails. |
-| `command` | Command and arguments, for example `["project-net", "U103", "--pin", "8"]`. `--project` is added by the test. |
-| `status` | Expected `status` of the single result. |
-| `has_pins`, `lacks_pins` | `[reference, pin]` pairs that must, or must not, be in `connected_component_pins`. |
-| `has_power`, `lacks_power` | Names that must, or must not, be in `power_net_names`. |
-| `has_global`, `lacks_global` | Names that must, or must not, be in `global_labels`. |
-| `has_sheet_names` | Sheet names that `instances` must list. |
-
-An unknown key fails the case. A pin or name check on a truncated result also fails, because a truncated list cannot show that an item is absent.
-
-PCB golden tests work the same way, with their own two variables.
-
-- `KICAD_PCB_GOLDEN_BOARD`: absolute path of the `.kicad_pcb` file.
-- `KICAD_PCB_GOLDEN_EXPECT`: absolute path of a JSON file with the expected values for that board.
-
-```sh
-KICAD_PCB_GOLDEN_BOARD=/abs/path/board.kicad_pcb \
-KICAD_PCB_GOLDEN_EXPECT=/abs/path/golden.json \
-python .claude/skills/pcb-inspect/tests/run_tests.py --pattern test_query_pcb_golden.py --label golden
-```
-
-Each case has `name`, `command`, an optional `status`, and `fields`, a map from a field path to its expected value, for example `"pads[number=1].position"` or `"tracks[0].length_mm"`. Start from [golden.example.json](.claude/skills/pcb-inspect/tests/golden.example.json); the format is described in [testing.md](.claude/skills/pcb-inspect/references/testing.md).
-
-GitHub Actions runs the checks on every push and PR. Before you treat a green run as a real-project check, look at each job and see whether the golden tests ran or skipped.
-
-Synthetic tests were run again for v3.1.0 (Python 3.14.7, Windows). For v3.2.0 the schematic synthetic and golden tests were run on macOS (Python 3.15). For v3.3.0 the PCB synthetic and golden tests were run on macOS (Python 3.15). For v3.3.1 all four suites were run on macOS (Python 3.15). CI runs the schematic and PCB synthetic tests on Linux, Windows and macOS.
-
-| Suite | Last result |
-| --- | --- |
-| Schematic synthetic | 38/38 passed (v3.3.1, macOS) |
-| PCB synthetic | 48/48 passed (v3.3.1, macOS) |
-| PCB golden (real project) | 6/6 cases passed (v3.3.1, one local project) |
-| Schematic golden (real project) | 12/12 cases passed (v3.3.1, one local project) |
-| `progress-update` review | 10/10 passed in the source project, 8 passed and 2 skipped here (v3.4.0, Windows, Python 3.14) |
-
-These are **reported test results**. They do not show that the scripts match KiCad's own netlist, ERC or DRC everywhere. Running natively on macOS and OS-level read-only sandboxing have not been checked.
+Commands, golden-test setup and the last reported results are in [CONTRIBUTING.md](CONTRIBUTING.md#run-the-tests).
 
 ## Engineering limits
 
@@ -382,17 +241,18 @@ See `CLAUDE.md`, `.claude/rules/` and each skill's `SKILL.md` for how Claude wor
 
 ```text
 Hardware-Copilot/
-├── CLAUDE.md
+├── CLAUDE.md                 # Project template for a KiCad project
 ├── README.md
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
+├── MILESTONES.md
 ├── LICENSE
 ├── .claude-plugin/
 │   ├── plugin.json           # Plugin manifest (skills only)
 │   └── marketplace.json      # Lets /plugin install from this repo
 ├── .claude/
 │   ├── settings.json
-│   ├── rules/
+│   ├── rules/                # engineering, workflow, pdf, notebooklm, git-workflow
 │   ├── hooks/
 │   │   ├── protect_kicad_v2.py   # PreToolUse guard: KiCad edits, PDF reads, Git commands
 │   │   └── protect.json          # deny / ask / allow rules, pdf and git blocks
@@ -407,9 +267,16 @@ Hardware-Copilot/
 │       │   └── tests/
 │       ├── progress-update/
 │       │   ├── SKILL.md
-│       │   ├── scripts/progress_preflight.py
+│       │   ├── scripts/          # progress_preflight.py, register.py, sch_state.py, list_symbols.py
 │       │   └── tests/
 │       └── ...other skills...
+├── shared/
+│   └── evidence-baseline.md  # Copied word for word into every hardware skill
+├── tools/
+│   ├── sync_project.py       # Copies skills, rules and hooks into a project
+│   ├── check_skills.py       # Skill copies vs shared rules and this README
+│   ├── check_permissions.py  # settings.json vs protect.json
+│   └── tests/
 ├── global-rules/
 │   └── git-workflow.md       # Git safety baseline; install to ~/.claude/rules/
 ├── .github/
