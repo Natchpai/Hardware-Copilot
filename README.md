@@ -29,7 +29,7 @@ A project set up with Hardware-Copilot has four parts:
 | Part | Where | What it does |
 | --- | --- | --- |
 | Rules | `CLAUDE.md`, `.claude/rules/` | Loaded every session: design authority, evidence labels, phases and records, PDF and Git rules |
-| Guard | `.claude/hooks/protect_kicad_v2.py`, `protect.json` | PreToolUse hook that blocks or asks before KiCad and library edits, PDF reads and risky Git commands |
+| Guard | `.claude/hooks/protect_kicad_v2.py`, `protect.json` | PreToolUse hook that blocks, asks or allows KiCad and library edits, PDF reads and risky Git commands, at the levels you set. Defaults: ask for schematic and PCB edits, allow library edits |
 | Skills | `.claude/skills/<name>/` | One folder per task; Claude loads only the skills a request needs |
 | Scripts | `scripts/` inside `sch-inspect`, `pcb-inspect`, `progress-update` | Read the saved KiCad files and project records, print JSON, change nothing |
 
@@ -94,7 +94,7 @@ An inspect skill **collects evidence**. A review skill **explains what the evide
 ## Requirements
 
 - [Claude Code](https://code.claude.com/docs)
-- Python 3.10 or later, standard library only. Tested on Python 3.14 (Windows) and in GitHub Actions (`ubuntu-latest`).
+- Python 3.10 or later, standard library only. Tested on Python 3.14 (Windows) and in GitHub Actions on Linux, Windows and macOS.
 - KiCad 10 saved files (`.kicad_sch` version `20260306`, `.kicad_pcb` version `20260206`). Older file formats are not tested.
 - Optional: the global library skills from [kicad-workspace](https://github.com/Natchpai/kicad-workspace/tree/main/skills-src), and [notebooklm-py](https://github.com/teng-lin/notebooklm-py) for datasheet questions.
 - Optional: `kicad-cli`, for the change tier and ERC in `sch-inspect diff` and the `progress-update` preflight. Without it the tier is `NOT_VERIFIED`.

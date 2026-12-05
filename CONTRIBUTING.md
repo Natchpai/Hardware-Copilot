@@ -85,15 +85,26 @@ Each case has `name`, `command`, an optional `status`, and `fields`, a map from 
 
 GitHub Actions runs the checks on every push and PR. Before you treat a green run as a real-project check, look at each job and see whether the golden tests ran or skipped.
 
-Synthetic tests were run again for v3.1.0 (Python 3.14.7, Windows). For v3.2.0 the schematic synthetic and golden tests were run on macOS (Python 3.15). For v3.3.0 the PCB synthetic and golden tests were run on macOS (Python 3.15). For v3.3.1 all four suites were run on macOS (Python 3.15). CI runs the schematic and PCB synthetic tests on Linux, Windows and macOS.
+The synthetic suites were last run locally for M12 (Windows, Python 3.14.7). The golden suites were last run for v3.3.1 on macOS (Python 3.15). CI runs the synthetic suites on Linux, Windows and macOS.
 
 | Suite | Last result |
 | --- | --- |
-| Schematic synthetic | 38/38 passed (v3.3.1, macOS) |
-| PCB synthetic | 48/48 passed (v3.3.1, macOS) |
+| Schematic synthetic | 84 passed, 1 skipped (M12, Windows) |
+| PCB synthetic | 61 passed, 1 skipped (M12, Windows) |
+| `tools/` (hook, checks, sync, usage report) | 47 passed (M12, Windows) |
+| `progress-update` | 52 passed, 2 skipped; the skips need the AeroOptix-Horizon history (M12, Windows) |
 | PCB golden (real project) | 6/6 cases passed (v3.3.1, one local project) |
 | Schematic golden (real project) | 12/12 cases passed (v3.3.1, one local project) |
-| `progress-update` review | 10/10 passed in the source project, 8 passed and 2 skipped here (v3.4.0, Windows, Python 3.14) |
+
+### Measure skill use
+
+`tools/usage_report.py` counts Skill calls, slash commands, skill-script runs and `SKILL.md` reads from the Claude Code session logs of one project. It prints counts only, never message text:
+
+```sh
+python -I tools/usage_report.py "<project root>" [--since YYYY-MM-DD] [--json]
+```
+
+Use it before you merge, split or drop a skill. The log format belongs to Claude Code and can change.
 
 These are **reported test results**. They do not show that the scripts match KiCad's own netlist, ERC or DRC everywhere. Running natively on macOS and OS-level read-only sandboxing have not been checked.
 

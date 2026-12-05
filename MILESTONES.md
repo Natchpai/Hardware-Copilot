@@ -11,9 +11,43 @@ tests, copied rules that drift, and `.claude/` copied into projects by hand.
 
 M10 makes up v4.1.0; its source is in the M10 section. M11 makes up v5.0.0.
 
+## M12: fixes from Rev A use
+
+Status: in progress (branch `feat/m12-real-use-fixes`).
+Scope: `tools/`, `.claude/hooks/protect_kicad_v2.py`, `sch-inspect`,
+`progress-update`, `hw-review`, `hw-docs`, `CLAUDE.md`, `engineering.md`,
+README, CONTRIBUTING, CI.
+Source: a review of v5.0.0 against AeroOptix-Horizon on 2026-12-05. The
+session logs (69 sessions, 2026-10-26 to 2026-12-05) had 30 Skill calls and
+25 `/progress-update` runs. `hw-assist`, `hw-plan` and PCB review were never
+called, and `parts` was only read a few times (`VERIFIED`,
+`tools/usage_report.py`). `sch-inspect` had no DNP flag (`orch-log.md`), the
+hook missed some shell write forms, and the Rev A CHANGELOG section had 385
+bullets. The project `CLAUDE.md` suppressed an accepted LED finding by hand.
+
+- [ ] **1. `tools/usage_report.py`**: counts Skill calls, slash commands,
+  skill-script runs and `SKILL.md` reads from the session logs; counts only.
+  5 tests.
+- [ ] **2. `sch-inspect` flags.** `component` shows `dnp`, `in_bom`,
+  `on_board` and `exclude_from_sim`, and `components` shows `dnp` and
+  `in_bom`, as `null` when the file has no token.
+- [ ] **3. Hook write forms.** `sed --in-place`, `sed -Ei`, `perl -pi`,
+  `&>`, `&>>`, `>|`, versioned interpreters (`python3.12`), `rsync`,
+  `xcopy`, `robocopy` and `dd of=`. Script files and paths built at runtime
+  stay out of scope.
+- [ ] **4. Protection wording.** `CLAUDE.md` and the README say the hook
+  applies the levels the engineer sets, and list the defaults; no default
+  changed.
+- [ ] **5. `long_changelog`** preflight INFO: a CHANGELOG section over 60
+  bullets, or a spec revision on more than one top-level line. 4 tests.
+- [ ] **6. Accepted risks in `hw-review`**: a DEC that accepts a risk stops
+  repeat findings, never for connections, polarity, pins or labels.
+- [ ] **7. Measure again** with `usage_report.py --since <v5.0.0 date>` after a
+  few weeks of v5 use, then decide on `hw-assist`, `hw-plan` and `parts`.
+
 ## M11: lean records and nine skills
 
-Status: in progress (branch `feat/v5-merge-skills`).
+Status: done in v5.0.0 (PR #58, release PR #59).
 Scope: `.claude/skills/`, `.claude/rules/workflow.md`, `CLAUDE.md`, README.
 Source: a review of AeroOptix-Horizon at Rev A on 2026-12-05. The spec had
 grown to 173k characters, with 35 decision rows over 500 characters and 38
@@ -36,7 +70,7 @@ logs only `progress-update`, `git-workflow`, `hw-docs`, `sch-inspect`,
   (hardware-specification, hardware-checklist). Each `SKILL.md` picks a mode
   and reads only `references/<mode>.md`; the old bodies moved there word for
   word, with one evidence baseline per skill.
-- [ ] **4. Release v5.0.0:** version bump, README "What's new", tag.
+- [x] **4. Release v5.0.0:** version bump, README "What's new", tag.
 - [x] **5. Try each merged skill** from a plain request and check that
   Claude picks the right mode. Three fresh agents on 2026-12-05 picked
   `hw-review sch`, `parts stock` then `parts check`, `hw-assist calc` and
