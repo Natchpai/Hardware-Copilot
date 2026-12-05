@@ -30,7 +30,7 @@ SKILLS = ROOT / ".claude" / "skills"
 BASELINE = ROOT / "shared" / "evidence-baseline.md"
 README = ROOT / "README.md"
 NO_BASELINE = {"git-workflow"}  # Git only; follows the Git rules instead
-GLOBAL_SKILLS = re.compile(r"^kicad-")  # README group 5 lists global skills kept elsewhere
+GLOBAL_SKILLS = re.compile(r"^kicad-")  # the README Libraries group lists global skills kept elsewhere
 GLOBAL_DIR = Path.home() / ".claude" / "skills"
 SECTION_RE = re.compile(r"(?ms)^## Evidence baseline\n.*?(?=^## |\Z)")
 BLOCK_MARKER = re.compile(r"^[>|][+-]?$")  # YAML folded or literal block start

@@ -9,7 +9,41 @@ AeroOptix-Horizon on 2026-11-21. Problems found there: a false
 fact written in five documents, long task rows, 20 skills of which 3 have
 tests, copied rules that drift, and `.claude/` copied into projects by hand.
 
-M10 makes up v4.1.0; its source is in the M10 section.
+M10 makes up v4.1.0; its source is in the M10 section. M11 makes up v5.0.0.
+
+## M11: lean records and nine skills
+
+Status: in progress (branch `feat/v5-merge-skills`).
+Scope: `.claude/skills/`, `.claude/rules/workflow.md`, `CLAUDE.md`, README.
+Source: a review of AeroOptix-Horizon at Rev A on 2026-12-05. The spec had
+grown to 173k characters, with 35 decision rows over 500 characters and 38
+closed open items still in the live file; the Rev A CHANGELOG section had 385
+bullets (`VERIFIED`, `register.py lint` and `wc`). In the project's session
+logs only `progress-update`, `git-workflow`, `hw-docs`, `sch-inspect`,
+`sch-review` and `pcb-inspect` were called; 8 local skills never were
+(`ASSUMED`: the logs may be incomplete).
+
+- [x] **1. Size checks** in `register.py`: `long_dec` (option and notes over
+  500 characters), `long_open` (open description over 600), `large_spec`
+  (over 80k characters) and `archive_candidates` (10 or more closed open
+  items, or task tables of closed gates). INFO only; 4 tests.
+- [x] **2. Record rules.** `workflow.md` "Keep records lean" sets the DEC and
+  OPEN row shape and a "Closed rows" archive rule; `progress-update` archives
+  only when asked; `hw-docs` release sections describe the board as released.
+- [x] **3. Merged skills, 15 to 9.** `parts` (component-select,
+  component-check, stock-select), `hw-review` (sch-review, pcb-review),
+  `hw-assist` (design-assist, eng-calc, debug-assist), `hw-plan`
+  (hardware-specification, hardware-checklist). Each `SKILL.md` picks a mode
+  and reads only `references/<mode>.md`; the old bodies moved there word for
+  word, with one evidence baseline per skill.
+- [ ] **4. Release v5.0.0:** version bump, README "What's new", tag.
+- [x] **5. Try each merged skill** from a plain request and check that
+  Claude picks the right mode. Three fresh agents on 2026-12-05 picked
+  `hw-review sch`, `parts stock` then `parts check`, `hw-assist calc` and
+  `hw-plan checklist audit` from requests that named no skill. Fixes from
+  that run: no `$ARGUMENTS` text in the routers (it renders empty with no
+  arguments), range IDs in the checklist audit, where to find the spec in
+  `hw-review`, and archived IDs count as defined in preflight.
 
 ## M10: permission guard and one workflow rule
 

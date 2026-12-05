@@ -63,7 +63,7 @@ This file adds:
   `/kicad-footprint-sync`, with approval. The `kicad-*` skills are global
   (see the Hardware-Copilot README, Libraries).
 - **Design data:** `sch-inspect` and `pcb-inspect` extract evidence from the
-  saved files; `sch-review` and `pcb-review` judge it. Query narrow targets
+  saved files; `hw-review` (`sch` or `pcb`) judges it. Query narrow targets
   (sheet, ref, net), and brief subagents the same way with exact paths.
   Unannotated refs such as `U?` return every match.
 - **Docs:** the human runs `/progress-update` (design records); `hw-docs`
