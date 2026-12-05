@@ -159,6 +159,11 @@ class GitDocs(unittest.TestCase):
         arch.parent.mkdir()
         arch.write_text(OPEN_HDR + "| OPEN-001 | Closed 2026-01-02: done. | - | Closed |\n", encoding="utf-8")
         self.assertEqual({"OPEN-009"}, undefined())
+        # an archived task table adds IDs, not the task prefix: P2-099 is not flagged
+        arch2 = self.repo / "docs/archive/CL_CLOSED.md"
+        arch2.write_text(TASK_HDR + "| P2-001 | t | | | DONE | x |\n", encoding="utf-8")
+        (self.repo / "docs/a.md").write_text("start\nOPEN-001, P2-099.\n", encoding="utf-8")
+        self.assertEqual(set(), undefined())
 
 
 SCH = """(kicad_sch (version 20250114) (generator "eeschema")

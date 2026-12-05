@@ -144,8 +144,12 @@ class Lint(unittest.TestCase):
         spec = SPEC.replace("| OPEN-003 | Closed: done. | - | Closed |\n",
                             "| OPEN-003 | Closed: done. | - | Closed |\n" + rows)
         self.assertIn(("archive_candidates", "records"), self.finds(spec=spec))
-        cl = CHECKLIST.replace("| P2   | Schematic | Done when reviewed. | OPEN |",
-                               "| P2   | Schematic | Done when reviewed. | DONE (2026-01-09) |")
+        gate_done = CHECKLIST.replace("| P2   | Schematic | Done when reviewed. | OPEN |",
+                                      "| P2   | Schematic | Done when reviewed. | DONE (2026-01-09) |")
+        # only DEFERRED or open work left under the closed gate: live work stays, no candidate
+        self.assertFalse([x for x in reg.lint(SPEC, gate_done) if x[1] == "archive_candidates"])
+        cl = gate_done.replace("| P2-001 | Pull-downs 2026-01-04. Left: value (OPEN-002). | IF-001 | HW | IN_PROGRESS |",
+                               "| P2-001 | Pull-downs 2026-01-04. Left: value (OPEN-002). | IF-001 | HW | DONE |")
         d = [x[3] for x in reg.lint(SPEC, cl) if x[1] == "archive_candidates"]
         self.assertTrue(d and "closed gates P2" in d[0])
 
