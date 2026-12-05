@@ -58,6 +58,35 @@ class Edits(unittest.TestCase):
     def test_shell_writes(self):
         self.assertEqual("ask", bash("sed -i 's/a/b/' hw/board.kicad_sch"))
         self.assertEqual("ask", bash("cd hw && rm board.KICAD_PCB"))
+
+    def test_shell_write_forms(self):
+        writes = ("sed --in-place 's/a/b/' hw/board.kicad_sch",
+                  "sed --in-place=.bak 's/a/b/' hw/board.kicad_sch",
+                  "sed -Ei 's/a/b/' hw/board.kicad_sch",
+                  "perl -pi -e 's/a/b/' hw/board.kicad_sch",
+                  "perl -pie 's/a/b/' hw/board.kicad_sch",
+                  "echo x &> hw/board.kicad_sch",
+                  "echo x &>> hw/board.kicad_sch",
+                  "echo x >| hw/board.kicad_sch",
+                  "python3.12 -c \"open('hw/board.kicad_sch','w').write('')\"",
+                  "rsync -a old/board.kicad_sch hw/board.kicad_sch",
+                  "xcopy old\\board.kicad_sch hw\\board.kicad_sch",
+                  "robocopy old hw board.kicad_sch",
+                  "robocopy old hw/board.kicad_sch",
+                  "dd if=/dev/zero of=hw/board.kicad_pcb bs=1 count=1")
+        for c in writes:
+            self.assertEqual("ask", bash(c), c)
+
+    def test_shell_read_forms(self):
+        reads = ("sed -n '1,5p' hw/board.kicad_sch",
+                 "grep -i net hw/board.kicad_sch",
+                 "perl -ne 'print' hw/board.kicad_sch",
+                 "perl -Ilib tool.pl hw/board.kicad_sch",
+                 "python3.12 query_sch.py --project hw/board.kicad_sch components",
+                 "rsync -a hw/board.kicad_sch backup/",
+                 "dd if=hw/board.kicad_pcb of=/dev/null")
+        for c in reads:
+            self.assertIsNone(bash(c), c)
         self.assertIsNone(bash("cat hw/board.kicad_sch"))
 
 
