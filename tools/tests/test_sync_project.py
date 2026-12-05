@@ -123,6 +123,44 @@ class Sync(unittest.TestCase):
         with self.assertRaises(sp.SyncError):                         # only for the first sync
             sp.plan(self.proj, self.src, baseline="v1.0.0")
 
+    def test_seeds_claude_md_and_settings_once(self):
+        write(self.src, "CLAUDE.md", "template\n", crlf=True)
+        self.commit("v1.1.0")
+        (self.proj / ".claude/settings.json").unlink()
+        acts, p = self.sync(apply=False)
+        self.assertEqual(acts["CLAUDE.md"], "seed")
+        self.assertEqual(acts[".claude/settings.json"], "seed")
+        self.assertEqual(p["settings"], {})
+        self.assertFalse((self.proj / "CLAUDE.md").exists())         # dry run
+        self.sync()
+        self.assertEqual((self.proj / "CLAUDE.md").read_bytes(), b"template\n")  # LF
+        self.assertEqual(json.loads((self.proj / ".claude/settings.json").read_text())["permissions"]["deny"], ["X", "Y"])
+        lock = json.loads((self.proj / sp.LOCK).read_text())
+        self.assertNotIn("CLAUDE.md", lock["files"])
+        self.assertNotIn(".claude/settings.json", lock["files"])
+        # the project owns them now: an upstream change never reaches them
+        write(self.proj, "CLAUDE.md", "filled in\n")
+        write(self.src, "CLAUDE.md", "template v2\n")
+        self.commit("v1.2.0")
+        acts, p = self.sync()
+        self.assertNotIn("CLAUDE.md", acts)
+        self.assertNotIn(".claude/settings.json", acts)
+        self.assertEqual((self.proj / "CLAUDE.md").read_text(), "filled in\n")
+        self.assertEqual(p["settings"], {})                            # same as upstream
+
+    def test_exclude_stops_the_seed(self):
+        write(self.src, "CLAUDE.md", "template\n")
+        self.commit("v1.1.0")
+        (self.proj / ".claude/settings.json").unlink()
+        acts, _ = self.sync(exclude=("CLAUDE.md", "settings.json"))
+        self.assertNotIn("CLAUDE.md", acts)
+        self.assertNotIn(".claude/settings.json", acts)
+        acts, p = self.sync()                                          # exclude kept in the lock
+        self.assertNotIn("CLAUDE.md", acts)
+        self.assertFalse((self.proj / "CLAUDE.md").exists())
+        self.assertFalse((self.proj / ".claude/settings.json").exists())
+        self.assertIn("note", p["settings"])
+
     def test_dry_run_writes_nothing(self):
         before = sorted(p.relative_to(self.proj).as_posix() for p in self.proj.rglob("*"))
         self.sync(apply=False)
