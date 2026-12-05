@@ -4,21 +4,21 @@ Claude Code skills for hardware engineering with **KiCad 10**. They help with re
 
 **Hardware-Copilot helps you make engineering decisions. It does not approve designs, and it does not replace you, KiCad ERC/DRC, datasheets, simulation, or testing on real hardware.**
 
-## What's new in v4.4.0
+## What's new in v5.0.0
 
-Fewer records, fewer questions (#55).
+Nine skills instead of fifteen, and records that stay small (#58).
 
-- **Rules.** `workflow.md` adds "Keep records lean":
-  - add a DEC only for a choice a later change could break (part, value or rating, topology, interface, layout rule);
-  - add an OPEN only when it blocks a gate;
-  - one spec revision per pull request;
-  - finished notes go to `archive/` next to the spec;
-  - at most 3 questions per task, asked at the end.
-- **progress-update has one mode.** It edits the spec, the checklist and only the records that own a changed value. README and CHANGELOG are left to `hw-docs` before a pull request.
+- **Merged skills.** Each one picks a mode and reads only that mode's file:
+  - `parts` = component-select + component-check + stock-select (`select`, `check`, `stock`, `table spec|stock`);
+  - `hw-review` = sch-review + pcb-review (`sch`, `pcb`);
+  - `hw-assist` = design-assist + eng-calc + debug-assist (`design`, `calc`, `debug`);
+  - `hw-plan` = hardware-specification + hardware-checklist (`spec`, `checklist`).
+- **Size checks in `/progress-update`.** Preflight lists `long_dec`, `long_open`, `large_spec` and `archive_candidates` (INFO). Closed open items and the task tables of closed gates can move to a new file in `archive/` when you approve; IDs there still count as defined.
+- **Record rules.** `workflow.md` sets the shape of a DEC and an OPEN row. A `hw-docs` release section describes the board as released, not every step on the way.
 
-**Breaking:** `/progress-update light` and `/progress-update sync` no longer exist. Run `/progress-update`, then `hw-docs` before a pull request.
+**Breaking:** the old skill names are gone. Call the new skill with a mode, for example `/parts check U7` or `/hw-review pcb`, and update any project `CLAUDE.md` that names an old skill.
 
-To upgrade a project: `python tools/sync_project.py <project root> --ref v4.4.0`, check the plan, then add `--apply`. No `settings.json` change.
+To upgrade a project: `python tools/sync_project.py <project root> --ref v5.0.0`, check the plan (it removes the old skill folders unless you edited them), then add `--apply`. No `settings.json` change.
 
 Older changes and their upgrade steps are in [Releases](https://github.com/Natchpai/Hardware-Copilot/releases).
 
@@ -140,8 +140,8 @@ Nothing installs or updates itself, and nothing is written back to your design o
 `tools/sync_project.py` copies `.claude/skills/`, `.claude/rules/` and `.claude/hooks/` from a release tag of this clone into a project. It does a dry run unless you pass `--apply`:
 
 ```text
-python tools/sync_project.py <project root> --ref v4.4.0              # show the plan
-python tools/sync_project.py <project root> --ref v4.4.0 --apply      # write it
+python tools/sync_project.py <project root> --ref v5.0.0              # show the plan
+python tools/sync_project.py <project root> --ref v5.0.0 --apply      # write it
 ```
 
 - It keeps `.claude/hardware-copilot.lock.json` in the project with a hash of each file it wrote.
