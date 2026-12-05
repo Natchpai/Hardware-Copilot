@@ -4,21 +4,18 @@ Claude Code skills for hardware engineering with **KiCad 10**. They help with re
 
 **Hardware-Copilot helps you make engineering decisions. It does not approve designs, and it does not replace you, KiCad ERC/DRC, datasheets, simulation, or testing on real hardware.**
 
-## What's new in v5.0.0
+## What's new in v5.1.0
 
-Nine skills instead of fifteen, and records that stay small (#58).
+Fixes from using v5.0.0 on a released board (#60). No breaking change.
 
-- **Merged skills.** Each one picks a mode and reads only that mode's file:
-  - `parts` = component-select + component-check + stock-select (`select`, `check`, `stock`, `table spec|stock`);
-  - `hw-review` = sch-review + pcb-review (`sch`, `pcb`);
-  - `hw-assist` = design-assist + eng-calc + debug-assist (`design`, `calc`, `debug`);
-  - `hw-plan` = hardware-specification + hardware-checklist (`spec`, `checklist`).
-- **Size checks in `/progress-update`.** Preflight lists `long_dec`, `long_open`, `large_spec` and `archive_candidates` (INFO). Closed open items and the task tables of closed gates can move to a new file in `archive/` when you approve; IDs there still count as defined.
-- **Record rules.** `workflow.md` sets the shape of a DEC and an OPEN row. A `hw-docs` release section describes the board as released, not every step on the way.
+- **`sch-inspect` DNP and BOM flags.** `component` shows `dnp`, `in_bom`, `on_board` and `exclude_from_sim`; `components` shows `dnp` and `in_bom`. A flag the file does not state is `null`.
+- **More shell writes caught by the guard:** `sed --in-place`, `sed -Ei`, `perl -pi`, `&>`, `>|`, `python3.12`, `rsync`, `xcopy`, `robocopy` and `dd of=`.
+- **`long_changelog` in `/progress-update`** (INFO): a CHANGELOG section over 60 bullets, or a spec revision on more than one line. `hw-docs` keeps one pointer line per spec revision.
+- **Accepted risks in `hw-review`.** A decision row that accepts a risk, such as a dim LED, stops the same finding coming back. It never covers a wrong connection, polarity, pin or label.
+- **`tools/usage_report.py`** counts which skills and scripts a project used, from its Claude Code session logs (counts only). See CONTRIBUTING.
+- **Docs** say the guard applies the levels you set in `protect.json`, and list the defaults. No default changed.
 
-**Breaking:** the old skill names are gone. Call the new skill with a mode, for example `/parts check U7` or `/hw-review pcb`, and update any project `CLAUDE.md` that names an old skill.
-
-To upgrade a project: `python tools/sync_project.py <project root> --ref v5.0.0`, check the plan (it removes the old skill folders unless you edited them), then add `--apply`. No `settings.json` change.
+To upgrade a project: `python tools/sync_project.py <project root> --ref v5.1.0`, check the plan, then add `--apply`. No `settings.json` change.
 
 Older changes and their upgrade steps are in [Releases](https://github.com/Natchpai/Hardware-Copilot/releases).
 
@@ -140,8 +137,8 @@ Nothing installs or updates itself, and nothing is written back to your design o
 `tools/sync_project.py` copies `.claude/skills/`, `.claude/rules/` and `.claude/hooks/` from a release tag of this clone into a project. It does a dry run unless you pass `--apply`:
 
 ```text
-python tools/sync_project.py <project root> --ref v5.0.0              # show the plan
-python tools/sync_project.py <project root> --ref v5.0.0 --apply      # write it
+python tools/sync_project.py <project root> --ref v5.1.0              # show the plan
+python tools/sync_project.py <project root> --ref v5.1.0 --apply      # write it
 ```
 
 - It keeps `.claude/hardware-copilot.lock.json` in the project with a hash of each file it wrote.
